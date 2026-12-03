@@ -2,7 +2,7 @@
 
 A self-hosted speech-to-text account router. It is like CLIProxyAPI, but for speech-to-text.
 
-You run one small binary on your machine. Your apps send OpenAI-style transcription requests to it. The router sends each request to one of your provider accounts (Groq, OpenAI, ElevenLabs, Microsoft MAI-Transcribe-2 on Azure Speech, or any OpenAI-compatible server). When an account hits a rate limit, a quota, or an error, the router puts that account in a cooldown and tries the next account or the next provider.
+You run one small binary on your machine. Your apps send OpenAI-style transcription requests to it. The router sends each request to one of your provider accounts (Groq, OpenAI, ElevenLabs, Microsoft MAI-Transcribe-2.5 on Azure Speech, or any OpenAI-compatible server). When an account hits a rate limit, a quota, or an error, the router puts that account in a cooldown and tries the next account or the next provider.
 
 ## Features
 
@@ -11,7 +11,7 @@ You run one small binary on your machine. Your apps send OpenAI-style transcript
 - A Realtime transcription WebSocket at `GET /v1/realtime` for live audio, with a simple energy VAD. Each turn is one normal batch request.
 - All five response formats (`json`, `text`, `verbose_json`, `srt`, `vtt`) for every provider. The router makes the subtitles itself, so `srt` and `vtt` also work with Groq and ElevenLabs.
 - ElevenLabs Scribe mapped to the OpenAI shapes, with word timestamps, speakers, and segments.
-- Microsoft MAI-Transcribe-2 through the Azure Speech fast transcription API, mapped the same way.
+- Microsoft MAI-Transcribe-2.5 through the Azure Speech fast transcription API, mapped the same way.
 - Model names with fallback chains, for example `auto` = Groq first, then ElevenLabs.
 - Least recently used choice among accounts, with weights, concurrency limits, and per-account file size limits.
 - Cooldowns from `Retry-After`, from "try again in 1m2.5s" text, or exponential backoff. Bad keys are marked invalid.
@@ -193,7 +193,7 @@ For the `openai` type, the router always asks the upstream for `verbose_json` wi
 
 For ElevenLabs, `verbose_json` has `words` with `speaker` (from `speaker_id`) when diarization is on. Segments start a new line at a sentence end, at a silence over 1 second, and at a speaker change. Segments have a `speaker` field too.
 
-## Azure Speech (MAI-Transcribe-2)
+## Azure Speech (MAI-Transcribe-2.5)
 
 The `azure-speech` type sends the upload to the Azure Speech fast transcription API with Microsoft's MAI-Transcribe models. You need a Speech (Foundry) resource in a region that offers MAI-Transcribe. Only some Speech regions offer it; see the "Transcribe with MAI-Transcribe" column in the Microsoft Speech service regions list.
 
@@ -207,11 +207,11 @@ The `azure-speech` type sends the upload to the Azure Speech fast transcription 
   }
 },
 "models": {
-  "mai-transcribe-2": [{ "provider": "azure", "model": "MAI-Transcribe-2" }]
+  "mai-transcribe-2.5": [{ "provider": "azure", "model": "MAI-Transcribe-2.5" }]
 }
 ```
 
-`base_url` is the resource endpoint. `api_key` is a resource key. The target `model` is the Azure model name, for example `MAI-Transcribe-2`.
+`base_url` is the resource endpoint. `api_key` is a resource key. The target `model` is the Azure model name, for example `MAI-Transcribe-2.5` or `MAI-Transcribe-2`.
 
 The request is `POST {base_url}/speechtotext/transcriptions:transcribe?api-version=2025-10-15` with the header `Ocp-Apim-Subscription-Key`. The form has an `audio` part (the file) and a `definition` part (JSON):
 
@@ -392,7 +392,7 @@ The router overhead is a few tenths of a millisecond plus one extra copy of the 
 - An upstream response over 64 MB is treated as an error.
 - ElevenLabs segments come from a simple rule (sentence end, 1 s silence, speaker change), not from the provider.
 - The OpenAI type passes `prompt`; ElevenLabs and Azure Speech have no prompt field, so the router drops it there.
-- MAI-Transcribe-2 is a preview model. It takes WAV, MP3, and FLAC only, needs mono audio for diarization, and is offered only in some Speech regions.
+- MAI-Transcribe-2.5 is a preview model. The router sends WAV, MP3, and FLAC to it as they are and needs `convert` for other formats. Diarization needs mono audio. The model is offered only in some Speech regions.
 - Latency in the dashboard is in whole milliseconds.
 
 ## License

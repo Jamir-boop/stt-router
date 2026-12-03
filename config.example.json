@@ -46,8 +46,8 @@
     "scribe_v3": [
       { "provider": "elevenlabs", "model": "scribe_v3" }
     ],
-    "mai-transcribe-2": [
-      { "provider": "azure", "model": "MAI-Transcribe-2" }
+    "mai-transcribe-2.5": [
+      { "provider": "azure", "model": "MAI-Transcribe-2.5" }
     ]
   }
 }
