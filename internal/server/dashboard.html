@@ -572,7 +572,7 @@ $("model-form").addEventListener("submit", async (e) => {
 });
 
 function renderKeys() {
-  $("auth-note").textContent = state.client_auth ? "Clients must send a key." : "No key needed on loopback while this list is empty.";
+  $("auth-note").textContent = state.client_auth ? (state.keyless_loopback ? "Clients must send a key, except from this computer (keyless_loopback)." : "Clients must send a key.") : "No key needed on loopback while this list is empty.";
   const tb = $("keys"); tb.replaceChildren();
   if (!state.client_keys.length) tb.append(el("tr", {}, el("td", { colspan: 3, class: "muted" }, "No client keys.")));
   for (const k of state.client_keys) tb.append(el("tr", {},

@@ -178,15 +178,16 @@ func (s *Server) apiStatus(w http.ResponseWriter, r *http.Request) error {
 		keys = append(keys, key{k.Name, MaskKey(k.Key)})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"version":       s.opts.Version,
-		"now":           now,
-		"listen":        s.opts.Listen,
-		"client_auth":   len(cfg.ClientKeys) > 0 || !config.IsLoopback(s.opts.Listen),
-		"totals":        map[string]Counter{"today": totals.Today, "all": totals.All},
-		"providers":     providers,
-		"models":        models,
-		"client_keys":   keys,
-		"max_upload_mb": cfg.MaxUploadMB,
+		"version":          s.opts.Version,
+		"now":              now,
+		"listen":           s.opts.Listen,
+		"client_auth":      len(cfg.ClientKeys) > 0 || !config.IsLoopback(s.opts.Listen),
+		"keyless_loopback": cfg.KeylessLoopback,
+		"totals":           map[string]Counter{"today": totals.Today, "all": totals.All},
+		"providers":        providers,
+		"models":           models,
+		"client_keys":      keys,
+		"max_upload_mb":    cfg.MaxUploadMB,
 	})
 	return nil
 }

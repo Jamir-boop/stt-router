@@ -43,18 +43,19 @@ const (
 
 // Config is the whole config file.
 type Config struct {
-	Listen         string               `json:"listen"`
-	ManagementKey  string               `json:"management_key"`
-	ClientKeys     []ClientKey          `json:"client_keys"`
-	StateFile      string               `json:"state_file,omitempty"`
-	MaxUploadMB    int                  `json:"max_upload_mb"`
-	SpoolMemoryMB  int                  `json:"spool_memory_mb"`
-	RequestTimeout Duration             `json:"request_timeout"`
-	QuotaCooldown  Duration             `json:"quota_cooldown"`
-	RequestLogSize int                  `json:"request_log_size"`
-	FrameAncestors []string             `json:"frame_ancestors,omitempty"`
-	Providers      map[string]*Provider `json:"providers"`
-	Models         map[string][]Target  `json:"models"`
+	Listen          string               `json:"listen"`
+	ManagementKey   string               `json:"management_key"`
+	ClientKeys      []ClientKey          `json:"client_keys"`
+	KeylessLoopback bool                 `json:"keyless_loopback,omitempty"`
+	StateFile       string               `json:"state_file,omitempty"`
+	MaxUploadMB     int                  `json:"max_upload_mb"`
+	SpoolMemoryMB   int                  `json:"spool_memory_mb"`
+	RequestTimeout  Duration             `json:"request_timeout"`
+	QuotaCooldown   Duration             `json:"quota_cooldown"`
+	RequestLogSize  int                  `json:"request_log_size"`
+	FrameAncestors  []string             `json:"frame_ancestors,omitempty"`
+	Providers       map[string]*Provider `json:"providers"`
+	Models          map[string][]Target  `json:"models"`
 }
 
 // ClientKey is a key that clients send as a Bearer token.

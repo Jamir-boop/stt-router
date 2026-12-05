@@ -239,14 +239,18 @@ func TestRealtimeUnauthorized(t *testing.T) {
 	if resp.StatusCode != 401 {
 		t.Fatalf("status %d, want 401", resp.StatusCode)
 	}
-	upgrade := func(key string) *http.Response {
+	upgradeAt := func(e *env, key string) *http.Response {
 		nc, err := net.Dial("tcp", strings.TrimPrefix(e.http.URL, "http://"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { nc.Close() })
+		auth := ""
+		if key != "" {
+			auth = "Authorization: Bearer " + key + "\r\n"
+		}
 		nc.Write([]byte("GET /v1/realtime?intent=transcription HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
-			"Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nAuthorization: Bearer " + key + "\r\n\r\n"))
+			"Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n" + auth + "\r\n"))
 		resp, err := http.ReadResponse(bufio.NewReader(nc), nil)
 		if err != nil {
 			t.Fatal(err)
@@ -254,11 +258,21 @@ func TestRealtimeUnauthorized(t *testing.T) {
 		nc.SetDeadline(time.Now().Add(30 * time.Second))
 		return resp
 	}
+	upgrade := func(key string) *http.Response { return upgradeAt(e, key) }
 	if resp := upgrade("sk-wrong-key"); resp.StatusCode != 401 {
 		t.Fatalf("a wrong key must answer 401 before the upgrade, got %d", resp.StatusCode)
 	}
 	if resp := upgrade("sk-client-0123456789"); resp.StatusCode != 101 {
 		t.Fatalf("a correct key must upgrade, got %d", resp.StatusCode)
+	}
+	if resp := upgrade(""); resp.StatusCode != 401 {
+		t.Fatalf("no key without keyless_loopback must answer 401, got %d", resp.StatusCode)
+	}
+	cfg = rtConfig(up.srv.URL)
+	cfg.ClientKeys = []config.ClientKey{{Name: "laptop", Key: "sk-client-0123456789"}}
+	cfg.KeylessLoopback = true
+	if resp := upgradeAt(newEnv(t, cfg, "0.0.0.0:8330"), ""); resp.StatusCode != 101 {
+		t.Fatalf("keyless_loopback must upgrade a loopback peer without a key, got %d", resp.StatusCode)
 	}
 }
 

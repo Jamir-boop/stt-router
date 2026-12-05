@@ -894,6 +894,68 @@ func TestClientAuth(t *testing.T) {
 			t.Fatalf("status %d", status)
 		}
 	})
+	const key = "sk-client-0123456789"
+	keyless := func(on bool) *env {
+		cfg := baseConfig(up.srv.URL, "a")
+		cfg.ClientKeys = []config.ClientKey{{Name: "laptop", Key: key}}
+		cfg.KeylessLoopback = on
+		return newEnv(t, cfg, "0.0.0.0:8330")
+	}
+	// models sends GET /v1/models from the given peer address. The
+	// X-Forwarded-For header must not change the result.
+	models := func(e *env, remote, auth string) int {
+		req := httptest.NewRequest("GET", "/v1/models", nil)
+		req.RemoteAddr = remote
+		req.Header.Set("X-Forwarded-For", "127.0.0.1")
+		if auth != "" {
+			req.Header.Set("Authorization", "Bearer "+auth)
+		}
+		w := httptest.NewRecorder()
+		e.srv.Handler().ServeHTTP(w, req)
+		return w.Code
+	}
+	t.Run("keyless_loopback", func(t *testing.T) {
+		e := keyless(true)
+		if status, _, _ := e.simple("whisper", ""); status != 200 {
+			t.Fatalf("loopback without key: status %d", status)
+		}
+		resp := e.transcribe(form{fields: [][2]string{{"model", "whisper"}}, file: []byte("x")}, "wrong")
+		resp.Body.Close()
+		if resp.StatusCode != 401 {
+			t.Errorf("loopback with a wrong key: status %d", resp.StatusCode)
+		}
+		resp = e.transcribe(form{fields: [][2]string{{"model", "whisper"}}, file: []byte("x")}, key)
+		resp.Body.Close()
+		if resp.StatusCode != 200 {
+			t.Fatalf("loopback with key: status %d", resp.StatusCode)
+		}
+		if _, logs := e.api("GET", "/api/logs", ""); !strings.Contains(logs, `"client_key":"laptop"`) {
+			t.Errorf("logs %s", logs)
+		}
+		for _, c := range []struct {
+			remote, auth string
+			want         int
+		}{
+			{"127.0.0.1:5555", "", 200},
+			{"[::1]:5555", "", 200},
+			{"192.168.18.7:5555", "", 401},
+			{"192.168.18.7:5555", "wrong", 401},
+			{"192.168.18.7:5555", key, 200},
+		} {
+			if got := models(e, c.remote, c.auth); got != c.want {
+				t.Errorf("peer %s auth %q: status %d, want %d", c.remote, c.auth, got, c.want)
+			}
+		}
+	})
+	t.Run("keyless_loopback off", func(t *testing.T) {
+		e := keyless(false)
+		if status, _, _ := e.simple("whisper", ""); status != 401 {
+			t.Fatalf("loopback without key: status %d", status)
+		}
+		if got := models(e, "127.0.0.1:5555", key); got != 200 {
+			t.Errorf("loopback with key: status %d", got)
+		}
+	})
 }
 
 func TestEnsureStartup(t *testing.T) {

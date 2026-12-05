@@ -264,6 +264,7 @@ Top-level keys:
 | `listen` | `127.0.0.1:8330` | Listen address. |
 | `management_key` | generated | Key for the dashboard and `/api/`. `env:NAME` is allowed. |
 | `client_keys` | `[]` | `[{"name": "...", "key": "..."}]`. `env:NAME` is allowed for `key`. |
+| `keyless_loopback` | `false` | Clients on this computer (peer address `127.0.0.1` or `::1`) need no key, also when `client_keys` is set. A wrong key still gets 401. |
 | `state_file` | see above | Path of the state file. |
 | `max_upload_mb` | `1024` | Biggest upload. |
 | `spool_memory_mb` | `8` | Uploads up to this size stay in memory; bigger ones go to a temp file. |
@@ -361,6 +362,7 @@ The dashboard uses these endpoints. They need `Authorization: Bearer <management
 ## Security notes
 
 - On a loopback address (`127.0.0.1`, `::1`, `localhost`) with no client keys, clients need no key. On any other address the router refuses to start unless the config has client keys and a management key.
+- With `keyless_loopback`, requests from a loopback peer address need no key, so local programs keep working when the router listens on `0.0.0.0`. The router checks only the TCP peer address, not `X-Forwarded-For`. Do not use this option behind a reverse proxy on the same computer: then every request comes from loopback.
 - Keys are compared in constant time.
 - The router never logs keys or audio. The request log stores the client key name, not the key.
 - If an upstream error text contains the account key, the router masks it before it stores or returns the text.

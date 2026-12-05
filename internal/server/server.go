@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"sort"
 	"strings"
@@ -191,7 +192,8 @@ func (s *Server) clientAuth(cfg *config.Config, r *http.Request) (string, bool) 
 		return "", true
 	}
 	if tok == "" {
-		return "", false
+		// Only the TCP peer address counts, never a header such as X-Forwarded-For.
+		return "", cfg.KeylessLoopback && loopbackPeer(r)
 	}
 	name, found := "", false
 	for _, k := range cfg.ClientKeys {
@@ -201,6 +203,16 @@ func (s *Server) clientAuth(cfg *config.Config, r *http.Request) (string, bool) 
 		}
 	}
 	return name, found
+}
+
+// loopbackPeer reports whether the request comes from a loopback address.
+func loopbackPeer(r *http.Request) bool {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return false
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 func bearer(r *http.Request) string {
