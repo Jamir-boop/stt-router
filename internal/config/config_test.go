@@ -154,7 +154,7 @@ func TestExampleConfigIsValid(t *testing.T) {
 		t.Fatalf("unexpected example config: %+v", c)
 	}
 	if a := c.Providers["azure"]; a == nil || a.Type != TypeAzureSpeech || a.Convert != ConvertFFmpeg ||
-		len(c.Models["mai-transcribe-2"]) != 1 || c.Models["mai-transcribe-2"][0].Model != "MAI-Transcribe-2" {
+		len(c.Models["mai-transcribe-2.5"]) != 1 || c.Models["mai-transcribe-2.5"][0].Model != "MAI-Transcribe-2.5" {
 		t.Fatalf("unexpected azure example: %+v %+v", a, c.Models["mai-transcribe-2"])
 	}
 }
