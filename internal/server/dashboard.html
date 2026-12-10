@@ -22,122 +22,157 @@ body { margin: 0; }
 a { color: var(--reference); }
 ::selection { background: var(--selection); color: var(--selection-ink); }
 h1 { font-size: 16px; margin: 0; letter-spacing: .01em; }
-h2 { font-size: 14px; margin: 0; }
-h3 { font-size: 13px; margin: 0; font-weight: 600; }
+h2 { font-size: 12px; margin: 0; font-weight: 700; }
+h3 { font-size: 12px; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.skip { position: absolute; left: -9999px; }
-.skip:focus { left: 8px; top: 8px; background: var(--surface); padding: 6px 10px; z-index: 10; }
-header.top { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 5; flex-wrap: wrap; }
-header.top .meta { color: var(--muted); font-size: 12px; font-family: var(--mono); }
-header.top .spacer { flex: 1; }
-main { padding: 16px; max-width: 1500px; margin: 0 auto; display: grid; gap: 16px; }
-section.panel { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; min-width: 0; }
-.panel-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
-.panel-head .spacer { flex: 1; }
-.panel-body { padding: 12px; }
-.sub { color: var(--muted); font-size: 12px; font-family: var(--mono); overflow-wrap: anywhere; }
+.skip, .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip:focus { position: fixed; width: auto; height: auto; clip-path: none; left: 8px; top: 8px; background: var(--surface); border: 1px solid var(--control); padding: 6px 10px; z-index: 20; }
+
+main { font-size: 13px; line-height: 1.4; padding: 6px 8px 14px; max-width: 1200px; margin: 0 auto; display: grid; gap: 10px; }
+section { min-width: 0; }
+.sub { color: var(--muted); font-size: 11px; font-family: var(--mono); overflow-wrap: anywhere; }
+.ic { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; display: block; }
+
 button { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--control); background: var(--surface); color: var(--text); cursor: pointer; line-height: 1.4; }
 button:hover { background: var(--interaction); }
 button:active { border-color: var(--text); }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--action-ink); font-weight: 600; }
 button.primary:hover { box-shadow: inset 0 0 0 1px var(--action-ink); }
 button.danger { color: var(--error); }
-button.small { font-size: 12px; padding: 2px 8px; }
 button:disabled, button:disabled:hover { color: var(--disabled); border-color: var(--border); background: var(--surface); box-shadow: none; cursor: default; }
+button.ib { display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 1px solid transparent; border-radius: 5px; background: none; color: var(--muted); flex: none; }
+button.ib:hover, button.ib[aria-expanded="true"] { background: var(--interaction); color: var(--text); border-color: transparent; }
+button.ib:disabled, button.ib:disabled:hover { color: var(--disabled); background: none; border-color: transparent; }
 input, select, textarea { font: inherit; font-size: 13px; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--control); background: var(--field); color: var(--text); min-width: 0; }
+main input[type="checkbox"] { accent-color: var(--accent); }
+main input, main select { font-size: 12px; padding: 3px 6px; border-radius: 5px; }
 ::placeholder { color: var(--muted); opacity: 1; }
 input[aria-invalid="true"] { border-color: var(--error); }
 label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
-label.check { display: flex; align-items: center; gap: 6px; color: var(--text); font-size: 13px; }
-.totals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--border); border-radius: 0 0 8px 8px; overflow: hidden; }
-.stat { background: var(--surface); padding: 10px 12px; }
-.stat .k { color: var(--muted); font-size: 12px; }
-.stat .v { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.stat .v small { font-size: 12px; color: var(--muted); font-weight: 400; }
-.table-wrap { overflow-x: auto; }
+label.check { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+label.inline { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+.num { font-variant-numeric: tabular-nums; text-align: right; }
+.mu { color: var(--muted); }
+.mono { font-family: var(--mono); font-size: 11px; }
+.ok, .st-ok { color: var(--success); }
+.warn { color: var(--accent); }
+.bad, .st-err { color: var(--error); }
+.st-ok, .st-err { font-weight: 600; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; flex: none; }
+.dot.off { background: none; border: 1.5px solid currentColor; }
+.tag { font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--accent); white-space: nowrap; }
+
+/* Section header rule */
+.sh { display: flex; align-items: center; gap: 8px; min-height: 26px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.sh .sp { flex: 1; }
+.sh select { padding: 1px 4px; max-width: min(50vw, 240px); }
+.sh-sub { color: var(--muted); font-size: 11px; margin: 3px 0 4px; }
+
+/* Totals: 2-row ledger table */
 table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
-th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--border); vertical-align: top; white-space: nowrap; }
-th { font-size: 12px; color: var(--muted); font-weight: 600; background: var(--bg); position: sticky; top: 0; }
-td.num, th.num { text-align: right; }
-td.wrap { white-space: normal; min-width: 180px; max-width: 420px; overflow-wrap: anywhere; }
-td.clip { max-width: 360px; overflow: hidden; text-overflow: ellipsis; }
-tbody tr:hover { background: var(--interaction); }
-tbody tr:last-child td { border-bottom: 0; }
-.mono { font-family: var(--mono); font-size: 12px; }
-.muted { color: var(--muted); }
-.badge { display: inline-block; padding: 0 7px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid currentColor; white-space: nowrap; }
-.b-ready { color: var(--success); }
-.b-cooldown { color: var(--accent); }
-.b-invalid { color: var(--error); }
-.b-disabled { color: var(--muted); border-style: dashed; }
-.actions { display: flex; gap: 4px; flex-wrap: nowrap; }
-.group + .group { border-top: 1px solid var(--border); }
-.group-head { display: flex; align-items: baseline; gap: 10px; padding: 10px 12px; flex-wrap: wrap; }
-.group-head .spacer { flex: 1; }
-.empty { padding: 12px; color: var(--muted); }
-.chain { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-.chain .t { font-family: var(--mono); font-size: 12px; padding: 1px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--field); }
+.tot th, .tot td { padding: 0 6px; height: 22px; text-align: right; white-space: nowrap; }
+.tot th { font-size: 11px; font-weight: 500; color: var(--muted); border-bottom: 1px solid var(--border); }
+.tot thead th { height: 26px; }
+.tot th:first-child { text-align: left; padding-left: 0; }
+.tot h2 { color: var(--text); }
+.tot td { font-weight: 600; }
+.tot tbody th { color: var(--muted); font-size: inherit; font-weight: 400; border-bottom: 0; }
+.tot tbody tr + tr > * { border-top: 1px solid color-mix(in srgb, var(--border) 50%, transparent); }
+.tot .act { width: 1%; padding: 0; text-align: right; }
+
+/* Routing: 24 px step lines + indented account line */
+.flow { display: grid; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; }
+.step { border-bottom: 1px solid color-mix(in srgb, var(--border) 35%, transparent); }
+.step.dragging { outline: 1px dashed var(--accent); outline-offset: -1px; background: var(--surface); }
+.step-line { display: grid; grid-template-columns: 22px 14px minmax(0, 1fr) fit-content(40%) 22px; align-items: center; column-gap: 6px; min-height: 24px; }
+button.handle { color: var(--control); cursor: grab; }
+.step .n { font-size: 11px; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
+.step.next .n { color: var(--accent); font-weight: 700; }
+.step .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.step .t b { font-weight: 600; }
+.step.dead .t { color: var(--muted); }
+.reason { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.accs { display: flex; flex-wrap: wrap; gap: 2px 10px; padding: 0 0 4px 42px; font-size: 12px; }
+.acc-btn { display: inline-flex; align-items: center; gap: 5px; padding: 1px 3px; margin: -1px -3px; border: 0; border-radius: 4px; background: none; color: var(--text); font: inherit; min-height: 20px; text-align: left; cursor: pointer; }
+.acc-btn .an { min-width: 0; overflow-wrap: anywhere; }
+.acc-btn .warn { white-space: nowrap; }
+.acc-btn:hover, .acc-btn[aria-expanded="true"] { background: var(--interaction); }
+.acc-btn.pick .an { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; }
+.end { display: flex; align-items: center; gap: 6px; min-height: 22px; padding-left: 20px; font-size: 12px; color: var(--muted); }
+
+/* Accounts, Models, Client keys, Request log tables */
+.group + .group { margin-top: 8px; }
+.gh { display: flex; align-items: center; gap: 8px; min-height: 24px; padding-top: 4px; }
+.gh .gh-meta { min-width: 0; flex: 1; }
+.table-wrap { overflow-x: auto; max-width: 100%; }
+.tbl th, .tbl td { height: 22px; padding: 0 6px; border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent); vertical-align: middle; white-space: nowrap; font-size: 12px; }
+.tbl th { font-size: 11px; font-weight: 500; color: var(--muted); text-align: left; border-bottom-color: var(--border); background: var(--bg); position: sticky; top: 0; z-index: 1; }
+.tbl th.num, .tbl td.num { text-align: right; }
+.tbl th:first-child, .tbl td:first-child { padding-left: 0; }
+.tbl th.act, .tbl td.act { width: 1%; padding-right: 0; text-align: right; }
+.tbl tbody tr:hover { background: var(--interaction); }
+.tbl tbody tr:last-child td { border-bottom: 0; }
+.tbl td.mono { font-size: 11px; }
+.tbl td.wrap { white-space: normal; min-width: 160px; max-width: 360px; overflow-wrap: anywhere; padding-top: 2px; padding-bottom: 2px; }
+.tbl td.clip { max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
+.name-cell { display: inline-flex; align-items: baseline; gap: 6px; white-space: normal; overflow-wrap: anywhere; }
+.name-cell .dot { align-self: center; }
+.name-cell .warn { white-space: nowrap; }
+.group table { table-layout: fixed; }
+.group th.act { width: 28px; }
+.group .count { width: 60px; }
+.group .last-used { width: 80px; }
+.group .key, .group .audio { width: clamp(76px, 8vw, 100px); }
+.group .last-error { width: 26%; }
+.group td.num { overflow-wrap: anywhere; white-space: normal; }
+.group td.wrap { min-width: 0; }
+.wide-col { display: none; }
+.empty { padding: 6px 0; color: var(--muted); font-size: 12px; }
+
+.chain { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+.chain .t { font-family: var(--mono); font-size: 11px; color: var(--text); }
 .chain .arrow { color: var(--muted); }
-.filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.st-ok { color: var(--success); font-weight: 600; }
-.st-err { color: var(--error); font-weight: 600; }
+
+.filters { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 5px 0; }
+.filters label { flex: 1 1 160px; max-width: 280px; }
+.filters input[type="search"] { width: 100%; }
+
+/* Menus (fixed positioned on open so scroll containers never clip them) */
+.menu-wrap { display: inline-flex; max-width: 100%; vertical-align: middle; }
+.menu { position: fixed; z-index: 30; width: max-content; min-width: min(170px, calc(100vw - 12px)); max-width: calc(100vw - 12px); max-height: calc(100vh - 12px); overflow: auto; display: grid; padding: 4px; background: var(--surface); border: 1px solid var(--control); border-radius: 7px; box-shadow: 0 6px 18px rgba(0, 0, 0, .5); font-size: 12px; }
+.menu[hidden] { display: none; }
+.menu .menu-meta { padding: 4px 8px 6px; margin-bottom: 3px; border-bottom: 1px solid var(--border); color: var(--muted); font-family: var(--mono); font-size: 11px; overflow-wrap: anywhere; }
+.menu button, .menu button:disabled { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: transparent; text-align: left; padding: 5px 8px; border-radius: 4px; white-space: nowrap; }
+.menu button:not(:disabled):hover, .menu button:focus-visible { background: var(--interaction); }
+.menu button .m-right { margin-left: auto; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; padding-left: 10px; }
+
+/* Login card & dialogs */
+.login { width: calc(100% - 16px); max-width: 380px; margin: 12vh auto; }
+.login-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.login-head { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.login form { display: grid; gap: 12px; padding: 16px; }
 dialog { border: 1px solid var(--control); border-radius: 10px; background: var(--surface); color: var(--text); padding: 0; width: min(520px, calc(100vw - 24px)); }
 dialog::backdrop { background: rgba(0, 0, 0, .6); }
 dialog form { display: grid; gap: 12px; padding: 16px; }
 dialog .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 dialog .foot { display: flex; justify-content: flex-end; gap: 8px; }
-dialog .err { color: var(--error); font-size: 13px; min-height: 1em; }
+dialog .err, .login .err { color: var(--error); font-size: 13px; min-height: 1em; }
+dialog label.check { color: var(--text); font-size: 13px; }
 .target-row { display: grid; grid-template-columns: 1fr 1.4fr auto auto auto; gap: 6px; align-items: center; }
-.login { max-width: 380px; margin: 12vh auto; }
-.login form { display: grid; gap: 12px; padding: 16px; }
-#toast { position: fixed; right: 16px; bottom: 16px; display: grid; gap: 8px; z-index: 20; max-width: min(460px, calc(100vw - 32px)); }
-.toast { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--accent); padding: 8px 12px; border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, .45); overflow-wrap: anywhere; }
+.secret { font-family: var(--mono); font-size: 12px; padding: 8px; background: var(--field); border-radius: 6px; user-select: all; overflow-wrap: anywhere; }
+
+#toast { position: fixed; right: 16px; bottom: 16px; display: grid; gap: 8px; z-index: 40; max-width: min(460px, calc(100vw - 32px)); }
+.toast { color: var(--text); background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--accent); padding: 8px 12px; border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, .45); overflow-wrap: anywhere; }
 .toast.bad { border-left-color: var(--error); }
 .toast.ok { border-left-color: var(--success); }
-.secret { font-family: var(--mono); font-size: 12px; padding: 8px; background: var(--field); border-radius: 6px; user-select: all; overflow-wrap: anywhere; }
-.flow { position: relative; display: grid; gap: 10px; }
-.flow::before { content: ""; position: absolute; left: 11px; top: 12px; bottom: 12px; border-left: 1px solid var(--border); }
-.flow-end { position: relative; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-left: 4px; min-height: 24px; }
-.dot { width: 15px; height: 15px; border-radius: 50%; border: 2px solid var(--control); background: var(--surface); flex: none; }
-.dot.on { background: var(--accent); border-color: var(--accent); }
-.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.step { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px 10px; }
-.step.next { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.step.dead { border-style: dashed; }
-.step.dead h3, .step.dead .card-name { color: var(--muted); }
-.step.dragging { outline: 2px dashed var(--accent); outline-offset: 2px; }
-.step-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 28px; }
-.step-head .spacer { flex: 1; }
-.step .num { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--control); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; flex: none; }
-.step.next .num { background: var(--accent); border-color: var(--accent); color: var(--action-ink); }
-.handle { width: 24px; height: 28px; padding: 0; border-color: transparent; background: transparent; color: var(--muted); cursor: grab; display: inline-grid; place-items: center; flex: none; }
-.handle::before { content: ""; width: 8px; height: 14px; background: radial-gradient(circle, currentColor 1.1px, transparent 1.5px) 0 0 / 4px 4px; }
-.handle:hover { color: var(--text); }
-.tag { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--accent); }
-.reason { font-size: 12px; color: var(--muted); }
-.cards { list-style: none; margin: 8px 0 0; padding: 0 0 0 32px; display: flex; flex-wrap: wrap; gap: 8px; }
-.card { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--field); min-width: 0; max-width: 100%; }
-.card.pick { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.step.dead .card { border-style: dashed; }
-.card-main { min-width: 0; display: grid; gap: 1px; }
-.card-name { font-weight: 600; display: flex; gap: 8px; align-items: baseline; overflow-wrap: anywhere; }
-.initial { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; background: var(--interaction); font-size: 12px; font-weight: 700; flex: none; }
-.limits { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
-.limits span { white-space: nowrap; }
-.limits span + span::before { content: "· "; }
-.menu-wrap { position: relative; flex: none; }
-.menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 6; min-width: 170px; display: grid; padding: 4px; background: var(--surface); border: 1px solid var(--control); border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, .45); }
-.menu[hidden] { display: none; }
-.menu button, .menu button:disabled { border: 0; background: transparent; text-align: left; padding: 6px 10px; border-radius: 4px; }
-.menu button:not(:disabled):hover, .menu button:focus-visible { background: var(--interaction); }
-.flow-foot { margin-top: 12px; padding-left: 32px; }
-.note { margin: 10px 0 0; color: var(--muted); font-size: 12px; max-width: 80ch; padding-left: 32px; }
-@media (max-width: 700px) {
-  main { padding: 8px; }
-  .cards, .flow-foot, .note { padding-left: 0; }
-  .card { flex: 1 1 100%; flex-wrap: wrap; }
-  .card-main { flex: 1 1 9em; }
-  .totals { grid-template-columns: repeat(2, 1fr); }
+
+@media (min-width: 700px) {
+  main { padding: 12px 18px 24px; gap: 14px; }
+  .wide-col { display: table-cell; }
+}
+@media (max-width: 520px) {
   dialog .row { grid-template-columns: 1fr; }
   .target-row { grid-template-columns: 1fr 1fr; }
 }
@@ -145,11 +180,20 @@ dialog .err { color: var(--error); font-size: 13px; min-height: 1em; }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-more" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r=".7" fill="currentColor"/><circle cx="8" cy="8" r=".7" fill="currentColor"/><circle cx="12.5" cy="8" r=".7" fill="currentColor"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 16 16"><circle cx="6" cy="4" r=".6" fill="currentColor"/><circle cx="10" cy="4" r=".6" fill="currentColor"/><circle cx="6" cy="8" r=".6" fill="currentColor"/><circle cx="10" cy="8" r=".6" fill="currentColor"/><circle cx="6" cy="12" r=".6" fill="currentColor"/><circle cx="10" cy="12" r=".6" fill="currentColor"/></symbol>
+  <symbol id="i-rf" viewBox="0 0 16 16"><path d="M13.5 8A5.5 5.5 0 1 1 11.9 4.1"/><path d="M12.5 1.5v3h-3"/></symbol>
+  <symbol id="i-out" viewBox="0 0 16 16"><path d="M6.5 2.5h-4v11h4M10.5 5l3 3-3 3M13.5 8h-7"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M4.2 11.8l7.6-7.6"/></symbol>
+</svg>
+
 <a class="skip" href="#app">Skip to content</a>
 
 <div id="login" class="login" hidden>
-  <section class="panel">
-    <div class="panel-head"><h1>stt-router</h1></div>
+  <section class="login-card">
+    <div class="login-head"><h1>stt-router</h1></div>
     <form id="login-form">
       <label for="login-key">Management key
         <input id="login-key" type="password" autocomplete="current-password" required>
@@ -162,70 +206,81 @@ dialog .err { color: var(--error); font-size: 13px; min-height: 1em; }
 </div>
 
 <div id="app" hidden>
-  <header class="top">
-    <h1>stt-router</h1>
-    <span class="meta" id="meta"></span>
-    <span class="spacer"></span>
-    <button type="button" id="refresh">Refresh</button>
-    <button type="button" id="logout">Sign out</button>
-  </header>
   <main>
-    <section class="panel" aria-labelledby="h-totals">
-      <div class="panel-head"><h2 id="h-totals">Totals</h2><span class="spacer"></span><span class="sub" id="updated"></span></div>
-      <div class="totals" id="totals"></div>
+    <section aria-labelledby="h-totals">
+      <table class="tot">
+        <thead>
+          <tr>
+            <th scope="col"><h2 id="h-totals">Totals</h2></th>
+            <th scope="col">Requests</th>
+            <th scope="col">Audio</th>
+            <th scope="col">OK</th>
+            <th scope="col">Latency</th>
+            <th scope="col" class="act" id="app-menu-slot" aria-label="Dashboard actions"></th>
+          </tr>
+        </thead>
+        <tbody id="totals"></tbody>
+      </table>
     </section>
 
-    <section class="panel" aria-labelledby="h-routing">
-      <div class="panel-head">
-        <h2 id="h-routing">Routing</h2><span class="spacer"></span>
-        <label class="check" for="route-model">Model <select id="route-model"></select></label>
+    <section aria-labelledby="h-routing">
+      <div class="sh">
+        <h2 id="h-routing">Routing</h2>
+        <span class="sp"></span>
+        <label class="inline" for="route-model">model <select id="route-model"></select></label>
+        <button type="button" class="ib" id="add-step" aria-label="Add step" title="Add step"><svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg></button>
       </div>
-      <div class="panel-body">
-        <div class="flow" id="routing-flow"></div>
-        <div class="flow-foot"><button type="button" id="add-step">Add step</button></div>
-        <p class="note">The preview assumes a small upload with no timestamp format, so it ignores <code>max_file_mb</code> and <code>plain_json</code>. Busy accounts (<code>max_concurrent</code>) count only as they were at the last refresh. Accounts in one step share the load: the router takes the least recently used one (by weight). It does not try them in a fixed order.</p>
-      </div>
+      <div class="flow" id="routing-flow"></div>
     </section>
 
-    <section class="panel" aria-labelledby="h-accounts">
-      <div class="panel-head"><h2 id="h-accounts">Accounts</h2></div>
+    <section aria-labelledby="h-accounts">
+      <div class="sh"><h2 id="h-accounts">Accounts</h2></div>
       <div id="groups"></div>
     </section>
 
-    <section class="panel" aria-labelledby="h-models">
-      <div class="panel-head"><h2 id="h-models">Models</h2><span class="spacer"></span><button type="button" id="add-model">Add model</button></div>
-      <div class="table-wrap"><table>
-        <thead><tr><th scope="col">Model</th><th scope="col">Target chain (tried in order)</th><th scope="col">Actions</th></tr></thead>
+    <section aria-labelledby="h-models">
+      <div class="sh">
+        <h2 id="h-models">Models</h2>
+        <span class="sp"></span>
+        <button type="button" class="ib" id="add-model" aria-label="Add model" title="Add model"><svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg></button>
+      </div>
+      <div class="table-wrap"><table class="tbl">
+        <thead><tr><th scope="col">Model</th><th scope="col">Target chain (tried in order)</th><th scope="col" class="act" aria-label="Actions"></th></tr></thead>
         <tbody id="models"></tbody>
       </table></div>
     </section>
 
-    <section class="panel" aria-labelledby="h-keys">
-      <div class="panel-head"><h2 id="h-keys">Client keys</h2><span class="sub" id="auth-note"></span><span class="spacer"></span><button type="button" id="add-key">Add key</button></div>
-      <div class="table-wrap"><table>
-        <thead><tr><th scope="col">Name</th><th scope="col">Key</th><th scope="col">Actions</th></tr></thead>
+    <section aria-labelledby="h-keys">
+      <div class="sh">
+        <h2 id="h-keys">Client keys</h2>
+        <span class="sp"></span>
+        <button type="button" class="ib" id="add-key" aria-label="Add key" title="Add key"><svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg></button>
+      </div>
+      <div class="sh-sub" id="auth-note"></div>
+      <div class="table-wrap"><table class="tbl">
+        <thead><tr><th scope="col">Name</th><th scope="col">Key</th><th scope="col" class="act" aria-label="Actions"></th></tr></thead>
         <tbody id="keys"></tbody>
       </table></div>
     </section>
 
-    <section class="panel" aria-labelledby="h-log">
-      <div class="panel-head">
+    <section aria-labelledby="h-log">
+      <div class="sh">
         <h2 id="h-log">Request log</h2>
         <span class="sub" id="log-count"></span>
-        <span class="spacer"></span>
-        <div class="filters">
-          <label class="check" for="log-filter"><span class="skip">Filter</span>
-            <input id="log-filter" type="search" placeholder="Filter: model, account, error..." size="28">
-          </label>
-          <select id="log-status" aria-label="Status filter">
-            <option value="all">All</option>
-            <option value="ok">Success</option>
-            <option value="err">Errors</option>
-          </select>
-          <label class="check" for="auto"><input type="checkbox" id="auto" checked> Auto refresh</label>
-        </div>
+        <span class="sp"></span>
+        <label class="check" for="auto"><input type="checkbox" id="auto" checked> Auto refresh</label>
       </div>
-      <div class="table-wrap" style="max-height: 560px"><table>
+      <div class="filters">
+        <label class="check" for="log-filter"><span class="sr-only">Filter</span>
+          <input id="log-filter" type="search" placeholder="Filter: model, account, error...">
+        </label>
+        <select id="log-status" aria-label="Status filter">
+          <option value="all">All</option>
+          <option value="ok">Success</option>
+          <option value="err">Errors</option>
+        </select>
+      </div>
+      <div class="table-wrap" style="max-height: 560px"><table class="tbl">
         <thead><tr>
           <th scope="col">Time</th><th scope="col">Client</th><th scope="col">Model</th><th scope="col">Provider</th>
           <th scope="col">Account</th><th scope="col">Upstream model</th><th scope="col" class="num">Audio</th>
@@ -308,6 +363,7 @@ dialog .err { color: var(--error); font-size: 13px; min-height: 1em; }
 "use strict";
 const $ = (id) => document.getElementById(id);
 const KEY = "stt-router-mgmt-key";
+const SVG_NS = "http://www.w3.org/2000/svg";
 let state = null, logs = [], skew = 0, timer = null;
 
 function el(tag, attrs, ...children) {
@@ -320,6 +376,16 @@ function el(tag, attrs, ...children) {
   }
   for (const c of children.flat()) if (c != null) e.append(c instanceof Node ? c : String(c));
   return e;
+}
+
+function icon(name) {
+  const s = document.createElementNS(SVG_NS, "svg");
+  s.setAttribute("class", "ic");
+  s.setAttribute("aria-hidden", "true");
+  const u = document.createElementNS(SVG_NS, "use");
+  u.setAttribute("href", "#i-" + name);
+  s.append(u);
+  return s;
 }
 
 function toast(msg, kind) {
@@ -354,12 +420,13 @@ function bytes(n) {
   if (n < 1 << 30) return (n / 1048576).toFixed(1) + " MB";
   return (n / 1073741824).toFixed(2) + " GB";
 }
-function ago(iso) {
+function shortAgo(iso) {
   if (!iso) return "never";
-  const s = (Date.now() + skew - Date.parse(iso)) / 1000;
-  if (s < 5) return "just now";
-  if (s < 86400) return dur(s) + " ago";
-  return new Date(iso).toLocaleString();
+  const s = Math.max(0, (Date.now() + skew - Date.parse(iso)) / 1000);
+  if (s < 60) return s < 5 ? "now" : Math.floor(s) + "s";
+  if (s < 3600) return Math.floor(s / 60) + "m";
+  if (s < 86400) return Math.floor(s / 3600) + "h " + String(Math.floor(s % 3600 / 60)).padStart(2, "0") + "m";
+  return Math.floor(s / 86400) + "d";
 }
 function time(iso) {
   const d = new Date(iso);
@@ -367,8 +434,88 @@ function time(iso) {
   return sameDay ? d.toLocaleTimeString() : d.toLocaleString();
 }
 
+// Menus
+let openMenu = null, dragStep = null, routeSaving = false;
+
+function closeMenu(refocus) {
+  if (!openMenu) return;
+  const { trigger, list } = openMenu;
+  list.hidden = true; trigger.setAttribute("aria-expanded", "false");
+  openMenu = null;
+  if (refocus) trigger.focus();
+}
+
+function positionMenu(trigger, list) {
+  const r = trigger.getBoundingClientRect();
+  const w = list.offsetWidth, h = list.offsetHeight;
+  const { clientWidth: width, clientHeight: height } = document.documentElement;
+  const below = r.bottom + 4, above = r.top - h - 4;
+  list.style.left = Math.max(6, Math.min(width - w - 6, r.right - w)) + "px";
+  list.style.top = Math.max(6, Math.min(height - h - 6, below + h > height - 6 && above >= 6 ? above : below)) + "px";
+}
+
+// menu builds a popup menu on trigger (defaults to an icon "..." button); run gets the trigger.
+function menu(label, items, fk, opts) {
+  const o = opts || {};
+  const trigger = o.trigger || el("button", { type: "button", class: "ib", "aria-label": label, title: label }, icon("more"));
+  trigger.setAttribute("aria-haspopup", "menu");
+  trigger.setAttribute("aria-expanded", "false");
+  if (fk) trigger.setAttribute("data-fk", fk);
+  const list = el("div", { class: "menu", role: "menu", "aria-label": label, "aria-describedby": o.metaId, hidden: true },
+    o.meta ? el("div", { class: "menu-meta", id: o.metaId || null }, o.meta) : null,
+    items.map((it) => el("button", { type: "button", role: "menuitem", tabindex: "-1", disabled: it.disabled, title: it.title,
+      class: it.danger ? "danger" : null,
+      onclick: () => { closeMenu(true); it.run(trigger); } },
+      it.icon ? icon(it.icon) : null,
+      el("span", {}, it.text),
+      it.rightId ? el("span", { class: "m-right", id: it.rightId }) : null)));
+  return el("div", { class: "menu-wrap" }, trigger, list);
+}
+
+document.addEventListener("click", (e) => {
+  const trigger = e.target.closest(".menu-wrap > button");
+  if (!trigger) {
+    if (openMenu && !openMenu.list.contains(e.target)) closeMenu(false);
+    return;
+  }
+  const wasOpen = openMenu && openMenu.trigger === trigger;
+  closeMenu(false);
+  if (wasOpen) return;
+  const list = trigger.nextElementSibling;
+  list.hidden = false; trigger.setAttribute("aria-expanded", "true");
+  positionMenu(trigger, list);
+  openMenu = { trigger, list };
+  list.querySelector("button:not(:disabled)")?.focus({ preventScroll: true });
+});
+document.addEventListener("keydown", (e) => {
+  if (!openMenu || !openMenu.trigger.parentNode.contains(e.target)) return;
+  const btns = [...openMenu.list.querySelectorAll("button:not(:disabled)")];
+  if ((e.key === "ArrowDown" || e.key === "ArrowUp") && btns.length) {
+    e.preventDefault();
+    const down = e.key === "ArrowDown", i = btns.indexOf(document.activeElement);
+    const next = i < 0 ? (down ? 0 : btns.length - 1) : (i + (down ? 1 : -1) + btns.length) % btns.length;
+    btns[next].focus();
+  } else if (e.key === "Escape") { e.preventDefault(); closeMenu(true); }
+  else if (e.key === "Tab") closeMenu(true);
+});
+document.addEventListener("focusin", (e) => {
+  if (openMenu && !openMenu.trigger.parentNode.contains(e.target)) closeMenu(false);
+});
+function repositionMenu(e) {
+  if (openMenu && !openMenu.list.contains(e.target)) positionMenu(openMenu.trigger, openMenu.list);
+}
+document.addEventListener("scroll", repositionMenu, true);
+window.addEventListener("resize", () => { if (openMenu) positionMenu(openMenu.trigger, openMenu.list); });
+
+// App-level menu in the Totals header row
+$("app-menu-slot").append(menu("More", [
+  { text: "Refresh now", icon: "rf", rightId: "updated", run: () => load().catch((e) => toast(e.message, "bad")) },
+  { text: "Sign out", icon: "out", run: () => showLogin("") },
+], null, { meta: "stt-router", metaId: "meta" }));
+
 // Login
 function showLogin(msg) {
+  closeMenu(false);
   sessionStorage.removeItem(KEY);
   clearInterval(timer); timer = null;
   $("app").hidden = true; $("login").hidden = false;
@@ -381,8 +528,6 @@ $("login-form").addEventListener("submit", async (e) => {
   $("login-key").value = "";
   try { await load(); start(); } catch (_) { /* showLogin already ran */ }
 });
-$("logout").addEventListener("click", () => showLogin(""));
-$("refresh").addEventListener("click", () => load().catch((e) => toast(e.message, "bad")));
 
 function start() {
   $("login").hidden = true; $("app").hidden = false;
@@ -401,7 +546,7 @@ async function load() {
 
 function render() {
   $("meta").textContent = "v" + state.version + " · " + state.listen;
-  $("updated").textContent = "updated " + new Date().toLocaleTimeString();
+  $("updated").textContent = new Date().toLocaleTimeString();
   // A rebuild would drop keyboard focus, so a table that holds focus waits for the next refresh.
   const focused = (id) => $(id).contains(document.activeElement);
   renderTotals();
@@ -413,56 +558,99 @@ function render() {
 }
 
 function renderTotals() {
-  const box = $("totals"); box.replaceChildren();
-  for (const [label, c] of [["Today", state.totals.today], ["All time", state.totals.all]]) {
-    const rate = c.requests ? (100 * c.success / c.requests).toFixed(1) + "%" : "n/a";
-    const lat = c.requests ? nf.format(Math.round(c.latency_ms_sum / c.requests)) + " ms" : "n/a";
-    const stats = [["Requests", nf.format(c.requests)], ["Audio hours", (c.audio_seconds / 3600).toFixed(2)], ["Success rate", rate], ["Avg latency", lat]];
-    for (const [k, v] of stats) box.append(el("div", { class: "stat" }, el("div", { class: "k" }, label + " · " + k), el("div", { class: "v" }, v)));
+  const tb = $("totals"); tb.replaceChildren();
+  for (const [label, c] of [["Today", state.totals.today], ["All", state.totals.all]]) {
+    const has = c.requests > 0;
+    const okPct = has ? (c.success === c.requests ? "100%" : (100 * c.success / c.requests).toFixed(1) + "%") : "n/a";
+    const okCls = has && c.success === c.requests ? "ok" : has ? null : "mu";
+    const lat = has ? (c.latency_ms_sum / c.requests / 1000).toFixed(2) + " s" : "n/a";
+    tb.append(el("tr", {},
+      el("th", { scope: "row" }, label),
+      el("td", {}, nf.format(c.requests)),
+      el("td", {}, (c.audio_seconds / 3600).toFixed(2) + " h"),
+      el("td", { class: okCls }, okPct),
+      el("td", { class: has ? null : "mu" }, lat),
+      el("td", { class: "act" })));
   }
 }
 
-function stateBadge(a) {
-  const b = el("span", { class: "badge b-" + a.state, "data-until": a.cooldown_until || null, "data-state": a.state }, a.state);
-  updateBadge(b);
-  return b;
+function dotClass(st) {
+  if (st === "ready") return "dot ok";
+  if (st === "cooldown") return "dot warn";
+  if (st === "invalid") return "dot bad";
+  return "dot off mu";
 }
-function updateBadge(b) {
-  const until = b.dataset.until, st = b.dataset.state;
-  if (!until || (st !== "cooldown" && st !== "invalid")) return;
-  const left = (Date.parse(until) - (Date.now() + skew)) / 1000;
-  if (left <= 0) { b.className = "badge b-ready"; b.textContent = "ready"; return; }
-  b.textContent = st === "invalid" ? "invalid" : "cooldown " + dur(left);
-  b.title = "until " + new Date(until).toLocaleString();
+
+function accountName(a) {
+  const timed = Boolean(a.cooldown_until);
+  const badge = el("span", { class: a.state === "invalid" ? "bad" : timed ? "warn num" : "sr-only",
+    "data-until": a.cooldown_until, "data-state": timed ? a.state : null }, a.state);
+  const name = [el("i", { class: dotClass(a.state), "aria-hidden": "true" }),
+    el("span", { class: "an" + (a.state === "disabled" ? " mu" : "") }, a.name), badge];
+  if (timed) {
+    badge.title = "until " + new Date(a.cooldown_until).toLocaleString();
+    if (a.state === "cooldown") badge.replaceChildren(el("span", { class: "sr-only" }, "cooldown "), document.createTextNode(dur((Date.parse(a.cooldown_until) - (Date.now() + skew)) / 1000)));
+  }
+  return name;
 }
-setInterval(() => document.querySelectorAll(".badge[data-until]").forEach(updateBadge), 1000);
+function updateCooldowns() {
+  const now = Date.now() + skew;
+  for (const badge of document.querySelectorAll("[data-until]")) {
+    const left = (Date.parse(badge.dataset.until) - now) / 1000;
+    if (left <= 0) {
+      badge.parentNode.querySelector(".dot").className = dotClass("ready");
+      badge.className = "sr-only";
+      badge.textContent = "ready";
+      badge.removeAttribute("data-until");
+      badge.removeAttribute("title");
+    } else if (badge.dataset.state === "cooldown") badge.lastChild.data = dur(left);
+  }
+}
+setInterval(updateCooldowns, 1000);
+
+function accountMenuItems(g, a, withDelete) {
+  const items = [
+    { text: "Edit", run: () => openAccount(g.name, a) },
+    { text: a.enabled ? "Disable" : "Enable", run: () => toggle(g.name, a) },
+    { text: "Reset cooldown", disabled: !resettable(a), run: () => resetAccount(g.name, a) },
+    { text: "Test", run: (btn) => testAccount(btn, g.name, a.name) },
+  ];
+  if (withDelete) items.push({ text: "Delete", danger: true, run: () => confirmDelete("account " + a.name, acctPath(g.name, a.name)) });
+  return items;
+}
 
 function renderGroups() {
   const box = $("groups"); box.replaceChildren();
   if (!state.providers.length) box.append(el("div", { class: "empty" }, "No provider groups in the config."));
   for (const g of state.providers) {
-    const head = el("div", { class: "group-head" },
-      el("h3", {}, g.name), el("span", { class: "sub" }, g.type + " · " + g.base_url), el("span", { class: "spacer" }),
-      el("button", { type: "button", class: "small", onclick: () => openAccount(g.name, null) }, "Add account"));
-    const rows = g.accounts.map((a) => el("tr", {},
-      el("td", {}, el("strong", {}, a.name), a.plain_json ? el("span", { class: "muted" }, " · json only") : null),
-      el("td", { class: "mono" }, a.key_masked),
-      el("td", {}, stateBadge(a), a.inflight ? el("span", { class: "muted" }, " · " + a.inflight + " running") : null),
-      el("td", { class: "num" }, nf.format(a.requests)),
-      el("td", { class: "num" }, dur(a.audio_seconds)),
-      el("td", { class: "num" }, nf.format(a.errors)),
-      el("td", { title: a.last_used || "" }, ago(a.last_used)),
-      el("td", { class: "wrap", title: a.last_error_at ? "at " + new Date(a.last_error_at).toLocaleString() : null }, a.last_error || el("span", { class: "muted" }, "none")),
-      el("td", {}, el("div", { class: "actions" },
-        el("button", { type: "button", class: "small", onclick: () => openAccount(g.name, a), "aria-label": "Edit " + a.name }, "Edit"),
-        el("button", { type: "button", class: "small", onclick: () => toggle(g.name, a) }, a.enabled ? "Disable" : "Enable"),
-        el("button", { type: "button", class: "small", onclick: () => resetAccount(g.name, a), disabled: !resettable(a) }, "Reset"),
-        el("button", { type: "button", class: "small", onclick: (e) => testAccount(e.target, g.name, a.name) }, "Test"),
-        el("button", { type: "button", class: "small danger", onclick: () => confirmDelete("account " + a.name, acctPath(g.name, a.name)) }, "Delete")))));
+    const head = el("div", { class: "gh" },
+      el("div", { class: "gh-meta" }, el("h3", {}, g.name), el("span", { class: "sub" }, g.type + " · " + g.base_url)),
+      el("button", { type: "button", class: "ib", "aria-label": "Add account to " + g.name, title: "Add account", onclick: () => openAccount(g.name, null) }, icon("plus")));
+    const rows = g.accounts.map((a) => {
+      return el("tr", {},
+        el("td", {}, el("span", { class: "name-cell" },
+          accountName(a),
+          a.inflight ? el("span", { class: "mu" }, a.inflight + " running") : null,
+          a.plain_json ? el("span", { class: "mu" }, "json only") : null)),
+        el("td", { class: "wide-col mono clip", title: a.key_masked }, a.key_masked),
+        el("td", { class: "num" }, nf.format(a.requests)),
+        el("td", { class: "wide-col num" }, dur(a.audio_seconds)),
+        el("td", { class: "num" + (a.errors > 0 ? " bad" : "") }, nf.format(a.errors)),
+        el("td", { class: "num mu", title: a.last_used ? new Date(a.last_used).toLocaleString() : "never" }, shortAgo(a.last_used)),
+        el("td", { class: "wide-col wrap", title: a.last_error_at ? "at " + new Date(a.last_error_at).toLocaleString() : null }, a.last_error || el("span", { class: "mu" }, "none")),
+        el("td", { class: "act" }, menu("Actions for " + a.name, accountMenuItems(g, a, true))));
+    });
     const table = g.accounts.length
-      ? el("div", { class: "table-wrap" }, el("table", {},
-          el("thead", {}, el("tr", {}, ["Name", "Key", "State", "Requests", "Audio", "Errors", "Last used", "Last error", "Actions"].map((h, i) =>
-            el("th", { scope: "col", class: i >= 3 && i <= 5 ? "num" : null }, h)))),
+      ? el("div", { class: "table-wrap" }, el("table", { class: "tbl" },
+          el("thead", {}, el("tr", {},
+            el("th", { scope: "col" }, "Name"),
+            el("th", { scope: "col", class: "wide-col key" }, "Key"),
+            el("th", { scope: "col", class: "num count" }, "Req"),
+            el("th", { scope: "col", class: "wide-col num audio" }, "Audio"),
+            el("th", { scope: "col", class: "num count" }, "Err"),
+            el("th", { scope: "col", class: "num last-used" }, "Last used"),
+            el("th", { scope: "col", class: "wide-col last-error" }, "Last error"),
+            el("th", { scope: "col", class: "act", "aria-label": "Actions" }))),
           el("tbody", {}, rows)))
       : el("div", { class: "empty" }, "No accounts yet.");
     box.append(el("div", { class: "group" }, head, table));
@@ -481,15 +669,14 @@ function toggle(g, a) { act("PUT", acctPath(g, a.name), (a.enabled ? "Disabled "
 function confirmDelete(what, path) { if (confirm("Delete " + what + "? This changes the config file.")) act("DELETE", path, "Deleted " + what); }
 
 async function testAccount(btn, g, n) {
-  const label = btn.textContent;
-  btn.disabled = true; btn.textContent = "Testing...";
+  btn.disabled = true; btn.setAttribute("aria-busy", "true");
   try {
     const r = await api("POST", acctPath(g, n) + "/test");
     if (r.ok) toast(n + ": OK with " + r.model + " in " + r.latency_ms + " ms", "ok");
     else toast(n + ": " + r.result + ", " + r.error, "bad");
     await load();
   } catch (e) { if (e.message !== "unauthorized") toast(e.message, "bad"); }
-  finally { btn.disabled = false; btn.textContent = label; }
+  finally { btn.disabled = false; btn.removeAttribute("aria-busy"); }
 }
 
 // Dialogs
@@ -527,16 +714,17 @@ $("account-form").addEventListener("submit", async (e) => {
 
 function renderModels() {
   const tb = $("models"); tb.replaceChildren();
-  if (!state.models.length) tb.append(el("tr", {}, el("td", { colspan: 3, class: "muted" }, "No models.")));
+  if (!state.models.length) tb.append(el("tr", {}, el("td", { colspan: 3, class: "mu" }, "No models.")));
   for (const m of state.models) {
     const chain = el("div", { class: "chain" });
-    m.targets.forEach((t, i) => { if (i) chain.append(el("span", { class: "arrow", "aria-hidden": "true" }, "→")); chain.append(el("span", { class: "t" }, t.provider + " / " + t.model)); });
+    m.targets.forEach((t, i) => { if (i) chain.append(el("span", { class: "arrow", "aria-hidden": "true" }, "→")); chain.append(el("span", { class: "t" }, t.provider + "/" + t.model)); });
     tb.append(el("tr", {},
       el("td", { class: "mono" }, el("strong", {}, m.name)),
       el("td", { class: "wrap" }, chain),
-      el("td", {}, el("div", { class: "actions" },
-        el("button", { type: "button", class: "small", onclick: () => openModel(m) }, "Edit"),
-        el("button", { type: "button", class: "small danger", onclick: () => confirmDelete("model " + m.name, "/api/models/" + encodeURIComponent(m.name)) }, "Delete")))));
+      el("td", { class: "act" }, menu("Actions for model " + m.name, [
+        { text: "Edit", run: () => openModel(m) },
+        { text: "Delete", danger: true, run: () => confirmDelete("model " + m.name, "/api/models/" + encodeURIComponent(m.name)) },
+      ]))));
   }
 }
 
@@ -574,10 +762,12 @@ $("model-form").addEventListener("submit", async (e) => {
 function renderKeys() {
   $("auth-note").textContent = state.client_auth ? (state.keyless_loopback ? "Clients must send a key, except from this computer (keyless_loopback)." : "Clients must send a key.") : "No key needed on loopback while this list is empty.";
   const tb = $("keys"); tb.replaceChildren();
-  if (!state.client_keys.length) tb.append(el("tr", {}, el("td", { colspan: 3, class: "muted" }, "No client keys.")));
+  if (!state.client_keys.length) tb.append(el("tr", {}, el("td", { colspan: 3, class: "mu" }, "No client keys.")));
   for (const k of state.client_keys) tb.append(el("tr", {},
     el("td", {}, k.name), el("td", { class: "mono" }, k.key_masked),
-    el("td", {}, el("button", { type: "button", class: "small danger", onclick: () => confirmDelete("client key " + k.name, "/api/client-keys/" + encodeURIComponent(k.name)) }, "Delete"))));
+    el("td", { class: "act" }, menu("Actions for client key " + k.name, [
+      { text: "Delete", danger: true, run: () => confirmDelete("client key " + k.name, "/api/client-keys/" + encodeURIComponent(k.name)) },
+    ]))));
 }
 $("add-key").addEventListener("click", () => {
   $("k-name").value = ""; $("k-key").value = ""; $("k-err").textContent = "";
@@ -598,42 +788,6 @@ $("key-dlg").addEventListener("close", () => { $("k-secret").textContent = ""; }
 
 // Routing
 const ROUTE_KEY = "stt-router-route-model";
-let openMenu = null, dragStep = null, routeSaving = false;
-
-function closeMenu(refocus) {
-  if (!openMenu) return;
-  const { trigger, list } = openMenu;
-  list.hidden = true; trigger.setAttribute("aria-expanded", "false");
-  openMenu = null;
-  if (refocus) trigger.focus();
-}
-// menu builds a "..." button with a popup of actions; run gets the trigger button.
-function menu(label, items, fk) {
-  const trigger = el("button", { type: "button", class: "small", "aria-label": label, "aria-haspopup": "menu", "aria-expanded": "false", "data-fk": fk }, "...");
-  const list = el("div", { class: "menu", role: "menu", "aria-label": label, hidden: true },
-    items.map((it) => el("button", { type: "button", role: "menuitem", tabindex: "-1", disabled: it.disabled, title: it.title,
-      onclick: () => { closeMenu(true); it.run(trigger); } }, it.text)));
-  trigger.addEventListener("click", () => {
-    const wasOpen = openMenu && openMenu.trigger === trigger;
-    closeMenu(false);
-    if (wasOpen) return;
-    list.hidden = false; trigger.setAttribute("aria-expanded", "true");
-    openMenu = { trigger, list };
-    const first = list.querySelector("button:not(:disabled)");
-    if (first) first.focus();
-  });
-  list.addEventListener("keydown", (e) => {
-    const btns = [...list.querySelectorAll("button:not(:disabled)")];
-    const i = btns.indexOf(document.activeElement);
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      btns[(i + (e.key === "ArrowDown" ? 1 : btns.length - 1)) % btns.length].focus();
-    } else if (e.key === "Escape") { e.preventDefault(); closeMenu(true); }
-    else if (e.key === "Tab") closeMenu(false);
-  });
-  return el("div", { class: "menu-wrap" }, trigger, list);
-}
-document.addEventListener("click", (e) => { if (openMenu && !openMenu.trigger.parentNode.contains(e.target)) closeMenu(false); });
 
 function routeModel() {
   const names = state.models.map((m) => m.name);
@@ -648,8 +802,8 @@ function renderRouting(focusFk) {
   sel.value = m ? m.name : "";
   sel.disabled = !m; $("add-step").disabled = !m;
   // A rebuild would end a drag, close a menu, or show the old order during a save.
-  if (openMenu || dragStep || routeSaving) return;
   const flow = $("routing-flow");
+  if ((openMenu && flow.contains(openMenu.trigger)) || dragStep || routeSaving) return;
   if (!focusFk && flow.contains(document.activeElement)) focusFk = document.activeElement.dataset.fk;
   flow.replaceChildren(...buildFlow(m));
   const f = focusFk && flow.querySelector('[data-fk="' + CSS.escape(focusFk) + '"]');
@@ -658,7 +812,7 @@ function renderRouting(focusFk) {
 $("route-model").addEventListener("change", (e) => { sessionStorage.setItem(ROUTE_KEY, e.target.value); renderRouting(); });
 
 function buildFlow(m) {
-  if (!m) return [el("div", { class: "empty" }, "No models. Add one in the Models panel.")];
+  if (!m) return [el("div", { class: "empty" }, "No models. Add one in Models.")];
   const groups = new Map(state.providers.map((p) => [p.name, p]));
   const nextIdx = m.targets.findIndex((t) => groups.get(t.provider) && groups.get(t.provider).next);
   const anyEnabled = m.targets.some((t) => groups.has(t.provider) && groups.get(t.provider).accounts.some((a) => a.enabled));
@@ -673,28 +827,26 @@ function buildFlow(m) {
   steps.addEventListener("drop", (e) => e.preventDefault());
   m.targets.forEach((t, i) => steps.append(stepNode(m, t, i, groups.get(t.provider), i === nextIdx)));
   return [
-    el("div", { class: "flow-end" }, el("span", { class: "dot on", "aria-hidden": "true" }), el("strong", {}, "Request in")),
     steps,
-    el("div", { class: "flow-end" }, el("span", { class: "dot", "aria-hidden": "true" }), el("strong", {}, "All unavailable"),
-      el("span", { class: "muted" }, anyEnabled ? "Returns 429 with Retry-After" : "Returns 503: no enabled account")),
+    el("div", { class: "end" }, icon("stop"), el("span", {}, anyEnabled ? "All unavailable: 429 with Retry-After" : "All unavailable: 503 (no enabled account)")),
   ];
 }
 
 function deadReason(p) {
-  if (!p) return "unknown provider group";
+  if (!p) return "unknown provider";
   if (!p.accounts.length) return "no accounts";
   const words = { disabled: "disabled", cooldown: "cooling", invalid: "invalid", ready: "busy" }, n = {};
   for (const a of p.accounts) n[a.state] = (n[a.state] || 0) + 1;
   const keys = Object.keys(n);
   if (keys.length === 1) return "all " + words[keys[0]];
-  return "none usable: " + keys.map((k) => n[k] + " " + words[k]).join(", ");
+  return keys.map((k) => n[k] + " " + words[k]).join(", ");
 }
 
 function stepNode(m, t, i, p, isNext) {
   const n = m.targets.length, dead = !p || !p.next;
   const li = el("li", { class: "step" + (isNext ? " next" : "") + (dead ? " dead" : ""), "data-i": i });
-  const handle = el("button", { type: "button", class: "handle", "data-fk": "s" + i + "-h",
-    "aria-label": "Reorder step " + (i + 1) + ", " + t.provider + ". Arrow Up and Arrow Down move it." });
+  const handle = el("button", { type: "button", class: "ib handle", "data-fk": "s" + i + "-h",
+    "aria-label": "Reorder step " + (i + 1) + ", " + t.provider + ". Arrow Up and Arrow Down move it." }, icon("grip"));
   handle.addEventListener("keydown", (e) => {
     if (e.key === "ArrowUp" && i > 0) { e.preventDefault(); moveStep(m, i, i - 1, "h"); }
     else if (e.key === "ArrowDown" && i < n - 1) { e.preventDefault(); moveStep(m, i, i + 1, "h"); }
@@ -715,39 +867,26 @@ function stepNode(m, t, i, p, isNext) {
     saveTargets(m, order.map((k) => m.targets[k]), "Moved " + t.provider + " to step " + (to + 1), "s" + to + "-h");
   });
   const accounts = p ? p.accounts : [];
+  const badge = isNext ? el("span", { class: "tag" }, "next") : dead ? el("span", { class: "reason", title: deadReason(p) }, deadReason(p)) : el("span", {});
   li.append(
-    el("div", { class: "step-head" }, handle,
-      el("span", { class: "num", "aria-hidden": "true" }, i + 1),
-      el("h3", {}, i ? "Fallback " + i : "Preferred"),
-      el("span", { class: "sub" }, t.provider + " · " + t.model + " · " + (p ? p.type : "unknown")),
-      isNext ? el("span", { class: "tag" }, "next") : null,
-      dead ? el("span", { class: "reason" }, deadReason(p)) : null,
-      el("span", { class: "spacer" }),
+    el("div", { class: "step-line" }, handle,
+      el("span", { class: "n", "aria-hidden": "true" }, i + 1),
+      el("span", { class: "t", title: t.provider + " · " + t.model }, el("b", {}, t.provider), " ", el("span", { class: "mu" }, t.model)),
+      badge,
       menu("Step " + (i + 1) + " actions", [
         { text: "Move up", disabled: i === 0, run: () => moveStep(m, i, i - 1, "m") },
         { text: "Move down", disabled: i === n - 1, run: () => moveStep(m, i, i + 1, "m") },
-        { text: "Remove step", disabled: n === 1, title: n === 1 ? "A model needs at least one step" : null, run: () => removeStep(m, i) },
+        { text: "Remove step", danger: true, disabled: n === 1, title: n === 1 ? "A model needs at least one step" : null, run: () => removeStep(m, i) },
       ], "s" + i + "-m")),
-    accounts.length ? el("ul", { class: "cards", "aria-label": "Accounts in " + t.provider },
-      accounts.map((a) => accountCard(i, p, a, isNext && a.name === p.next))) : null);
+    accounts.length ? el("div", { class: "accs", role: "group", "aria-label": "Accounts in " + t.provider },
+      accounts.map((a) => routeAccount(i, p, a, isNext && a.name === p.next))) : null);
   return li;
 }
 
-function accountCard(i, g, a, isPick) {
-  const limits = [a.max_file_mb ? "max " + a.max_file_mb + " MB" : null, a.max_concurrent ? a.max_concurrent + " at once" : null, a.plain_json ? "json only" : null].filter(Boolean);
-  return el("li", { class: "card" + (isPick ? " pick" : "") },
-    el("span", { class: "initial", "aria-hidden": "true" }, (a.name[0] || "?").toUpperCase()),
-    el("div", { class: "card-main" },
-      el("div", { class: "card-name" }, a.name, isPick ? el("span", { class: "tag" }, "next") : null),
-      el("div", { class: "sub" }, a.key_masked + (a.weight !== 1 ? " · weight " + a.weight : "")),
-      limits.length ? el("div", { class: "limits" }, limits.map((l) => el("span", {}, l))) : null),
-    stateBadge(a),
-    menu("Actions for " + a.name, [
-      { text: a.enabled ? "Disable" : "Enable", run: () => toggle(g.name, a) },
-      { text: "Reset cooldown", disabled: !resettable(a), run: () => resetAccount(g.name, a) },
-      { text: "Test", run: (btn) => testAccount(btn, g.name, a.name) },
-      { text: "Edit", run: () => openAccount(g.name, a) },
-    ], "s" + i + "-a-" + a.name));
+function routeAccount(i, g, a, isPick) {
+  const trigger = el("button", { type: "button", class: "acc-btn" + (isPick ? " pick" : "") },
+    accountName(a), isPick ? el("span", { class: "sr-only" }, "next") : null);
+  return menu("Actions for " + a.name, accountMenuItems(g, a, false), "s" + i + "-a-" + a.name, { trigger });
 }
 
 function moveStep(m, from, to, focus) {
@@ -811,7 +950,7 @@ function renderLog() {
     if (q && ![l.client_key, l.model, l.provider, l.account, l.upstream_model, l.error, String(l.status)].join(" ").toLowerCase().includes(q)) continue;
     rows.push(el("tr", {},
       el("td", { title: l.time }, time(l.time)),
-      el("td", {}, l.client_key || el("span", { class: "muted" }, "none")),
+      el("td", {}, l.client_key || el("span", { class: "mu" }, "none")),
       el("td", { class: "mono" }, l.model || ""), el("td", {}, l.provider || ""), el("td", {}, l.account || ""),
       el("td", { class: "mono" }, l.upstream_model || ""),
       el("td", { class: "num" }, l.audio_seconds ? dur(l.audio_seconds) : ""),
@@ -821,7 +960,7 @@ function renderLog() {
       el("td", { class: l.status === 200 ? "st-ok" : "st-err" }, l.status),
       el("td", { class: "clip", title: l.error || null }, l.error || "")));
   }
-  $("log").replaceChildren(...(rows.length ? rows : [el("tr", {}, el("td", { colspan: 12, class: "muted" }, "No requests match."))]));
+  $("log").replaceChildren(...(rows.length ? rows : [el("tr", {}, el("td", { colspan: 12, class: "mu" }, "No requests match."))]));
   $("log-count").textContent = rows.length + " of " + logs.length;
 }
 $("log-filter").addEventListener("input", renderLog);
