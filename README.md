@@ -251,7 +251,7 @@ Azure errors (`{"error": {"code": "...", "message": "..."}}`) follow the normal 
 
 `POST /v1/chat/completions` sends a chat request to an LLM, for example to clean up a transcript. A client needs only a base URL and a model name. The route uses the same client keys, accounts, cooldowns, request log, and totals as transcription.
 
-In this example config, the model `cleanup` tries two TokenRouter models, then a third one, then Groq:
+In this example config, the model `cleanup` tries two TokenRouter models, then Groq:
 
 ```json
 "providers": {
@@ -263,7 +263,6 @@ In this example config, the model `cleanup` tries two TokenRouter models, then a
 },
 "models": {
   "cleanup": [
-    { "provider": "tokenrouter", "model": "deepseek/deepseek-v4.1-flash-1214-free", "params": { "reasoning_effort": "low" } },
     { "provider": "tokenrouter", "model": "deepseek/deepseek-v4.1-flash-1017-free", "params": { "thinking": { "type": "disabled" } } },
     { "provider": "tokenrouter", "model": "z-ai/glm-5.3-flash-free", "params": { "reasoning_effort": "low" } },
     { "provider": "groq", "model": "openai/gpt-oss-120b", "params": { "reasoning_effort": "low" } }

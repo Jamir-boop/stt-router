@@ -222,7 +222,6 @@ func TestExampleConfigIsValid(t *testing.T) {
 		t.Fatalf("unexpected tokenrouter example: %+v", c.Providers["tokenrouter"])
 	}
 	for i, want := range []struct{ provider, model, params string }{
-		{"tokenrouter", "deepseek/deepseek-v4.1-flash-1214-free", `{"reasoning_effort":"low"}`},
 		{"tokenrouter", "deepseek/deepseek-v4.1-flash-1017-free", `{"thinking":{"type":"disabled"}}`},
 		{"tokenrouter", "z-ai/glm-5.3-flash-free", `{"reasoning_effort":"low"}`},
 		{"groq", "openai/gpt-oss-120b", `{"reasoning_effort":"low"}`},
@@ -231,7 +230,7 @@ func TestExampleConfigIsValid(t *testing.T) {
 		if i < len(chain) {
 			_ = json.Compact(&params, chain[i].Params)
 		}
-		if len(chain) != 4 || chain[i].Provider != want.provider || chain[i].Model != want.model || params.String() != want.params {
+		if len(chain) != 3 || chain[i].Provider != want.provider || chain[i].Model != want.model || params.String() != want.params {
 			t.Fatalf("cleanup[%d] = %+v, want %+v", i, chain, want)
 		}
 	}
