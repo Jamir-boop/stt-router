@@ -309,7 +309,7 @@ Top-level keys:
 | `listen` | `127.0.0.1:8330` | Listen address. |
 | `management_key` | generated | Key for the dashboard and `/api/`. `env:NAME` is allowed. |
 | `client_keys` | `[]` | `[{"name": "...", "key": "..."}]`. `env:NAME` is allowed for `key`. |
-| `keyless_loopback` | `false` | Clients on this computer (peer address `127.0.0.1` or `::1`) need no key, also when `client_keys` is set. A wrong key still gets 401. |
+| `keyless_loopback` | `false` | Clients on this computer (peer address `127.0.0.1` or `::1`) need no key, also when `client_keys` is set. A key that does not match counts as no key, because some local clients always send one (OpenWhispr sends its OpenAI key). |
 | `state_file` | see above | Path of the state file. |
 | `max_upload_mb` | `1024` | Biggest upload. |
 | `spool_memory_mb` | `8` | Uploads up to this size stay in memory; bigger ones go to a temp file. |

@@ -921,8 +921,8 @@ func TestClientAuth(t *testing.T) {
 		}
 		resp := e.transcribe(form{fields: [][2]string{{"model", "whisper"}}, file: []byte("x")}, "wrong")
 		resp.Body.Close()
-		if resp.StatusCode != 401 {
-			t.Errorf("loopback with a wrong key: status %d", resp.StatusCode)
+		if resp.StatusCode != 200 {
+			t.Errorf("loopback with a wrong key counts as keyless: status %d", resp.StatusCode)
 		}
 		resp = e.transcribe(form{fields: [][2]string{{"model", "whisper"}}, file: []byte("x")}, key)
 		resp.Body.Close()
@@ -938,6 +938,7 @@ func TestClientAuth(t *testing.T) {
 		}{
 			{"127.0.0.1:5555", "", 200},
 			{"[::1]:5555", "", 200},
+			{"127.0.0.1:5555", "wrong", 200},
 			{"192.168.18.7:5555", "", 401},
 			{"192.168.18.7:5555", "wrong", 401},
 			{"192.168.18.7:5555", key, 200},

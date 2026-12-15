@@ -274,6 +274,9 @@ func TestRealtimeUnauthorized(t *testing.T) {
 	if resp := upgradeAt(newEnv(t, cfg, "0.0.0.0:8330"), ""); resp.StatusCode != 101 {
 		t.Fatalf("keyless_loopback must upgrade a loopback peer without a key, got %d", resp.StatusCode)
 	}
+	if resp := upgradeAt(newEnv(t, cfg, "0.0.0.0:8330"), "sk-openai-key-for-another-service"); resp.StatusCode != 101 {
+		t.Fatalf("keyless_loopback must upgrade a loopback peer that sends an unknown key, got %d", resp.StatusCode)
+	}
 }
 
 func TestRealtimeRequiresUpgrade(t *testing.T) {

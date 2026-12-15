@@ -428,8 +428,8 @@ func TestChatClientAuth(t *testing.T) {
 		cfg.ClientKeys = []config.ClientKey{{Name: "laptop", Key: clientKey}}
 		cfg.KeylessLoopback = true
 		e := newEnv(t, cfg, "0.0.0.0:8330")
-		check(e, "", 200) // the test client connects from 127.0.0.1
-		check(e, "wrong", 401)
+		check(e, "", 200)      // the test client connects from 127.0.0.1
+		check(e, "wrong", 200) // OpenWhispr sends its own key; on loopback it counts as keyless
 		check(e, clientKey, 200)
 	})
 }

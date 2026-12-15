@@ -193,9 +193,10 @@ func (s *Server) clientAuth(cfg *config.Config, r *http.Request) (string, bool) 
 	if len(cfg.ClientKeys) == 0 && config.IsLoopback(s.opts.Listen) {
 		return "", true
 	}
+	// Only the TCP peer address counts, never a header such as X-Forwarded-For.
+	keyless := cfg.KeylessLoopback && loopbackPeer(r)
 	if tok == "" {
-		// Only the TCP peer address counts, never a header such as X-Forwarded-For.
-		return "", cfg.KeylessLoopback && loopbackPeer(r)
+		return "", keyless
 	}
 	name, found := "", false
 	for _, k := range cfg.ClientKeys {
@@ -204,7 +205,8 @@ func (s *Server) clientAuth(cfg *config.Config, r *http.Request) (string, bool) 
 			name, found = k.Name, true
 		}
 	}
-	return name, found
+	// A local client that always sends some key (OpenWhispr sends its OpenAI key) counts as keyless.
+	return name, found || keyless
 }
 
 // loopbackPeer reports whether the request comes from a loopback address.
