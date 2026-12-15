@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/Jamir-boop/stt-router/internal/config"
@@ -62,6 +63,7 @@ type Totals struct {
 type LogEntry struct {
 	Time          time.Time `json:"time"`
 	ClientKey     string    `json:"client_key"`
+	Kind          string    `json:"kind,omitempty"` // "chat" for chat completions; empty for transcriptions
 	Model         string    `json:"model"`
 	Provider      string    `json:"provider"`
 	Account       string    `json:"account"`
@@ -91,6 +93,55 @@ func (s *Server) acct(group, name string) *account {
 		s.accounts[k] = a
 	}
 	return a
+}
+
+// chatGroup is the state group of one upstream chat model. Providers limit chat requests per model
+// (Groq does, per organization), so each model has its own cooldown, counters and rotation for an
+// account, and a 429 for one model leaves the account usable for the other models and for
+// transcriptions. A provider name has no "/", so a state key with two or more "/" is a chat state.
+// max_concurrent limits the requests in flight per account and model, because each state counts its own.
+func chatGroup(provider, model string) string { return provider + "/" + model }
+
+// chatStates returns the chat states of one account by upstream model. Call with s.mu held.
+func (s *Server) chatStates(group, name string) map[string]*account {
+	prefix, suffix := group+"/", "/"+name
+	out := map[string]*account{}
+	for k, a := range s.accounts {
+		// The longer length leaves out the transcription key "group/name".
+		if len(k) > len(prefix)+len(suffix) && strings.HasPrefix(k, prefix) && strings.HasSuffix(k, suffix) {
+			out[k[len(prefix):len(k)-len(suffix)]] = a
+		}
+	}
+	return out
+}
+
+// forgetAccount drops the state of an account and its chat states, so that an account added
+// later with the same name starts clean. Call with s.mu held.
+func (s *Server) forgetAccount(group, name string) {
+	delete(s.accounts, accountKey(group, name))
+	for model := range s.chatStates(group, name) {
+		delete(s.accounts, accountKey(chatGroup(group, model), name))
+	}
+}
+
+// renameAccount moves the state of an account and its chat states to the new name. Call with s.mu held.
+func (s *Server) renameAccount(group, name, newName string) {
+	s.accounts[accountKey(group, newName)] = s.acct(group, name)
+	delete(s.accounts, accountKey(group, name))
+	for model, a := range s.chatStates(group, name) {
+		s.accounts[accountKey(chatGroup(group, model), newName)] = a
+		delete(s.accounts, accountKey(chatGroup(group, model), name))
+	}
+}
+
+// clearCooldowns lifts the cooldown, the invalid mark and the failure counts of an account and
+// of its chat states. Call with s.mu held.
+func (s *Server) clearCooldowns(group, name string) {
+	reset := func(a *account) { a.Invalid, a.CooldownUntil, a.RateFails, a.ServerFails = false, time.Time{}, 0, 0 }
+	reset(s.acct(group, name))
+	for _, a := range s.chatStates(group, name) {
+		reset(a)
+	}
 }
 
 // skips records why accounts were not usable, to pick the final error.

@@ -3,6 +3,7 @@
 package server
 
 import (
+	"cmp"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -128,6 +129,7 @@ func (s *Server) Handler() http.Handler {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "version": s.opts.Version})
 	})
 	mux.HandleFunc("POST /v1/audio/transcriptions", s.handleTranscribe)
+	mux.HandleFunc("POST /v1/chat/completions", s.handleChat)
 	mux.HandleFunc("GET /v1/realtime", s.handleRealtime)
 	mux.HandleFunc("GET /v1/models", s.handleModels)
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
@@ -157,8 +159,8 @@ func (s *Server) CloseRealtime() { s.closeRealtime() }
 // logLine writes one finished request to the log. Both the batch handler and
 // a realtime turn call it, so their lines look the same.
 func (s *Server) logLine(e LogEntry) {
-	s.opts.Logger.Printf("transcribe model=%q provider=%q account=%q status=%d attempts=%d latency=%dms bytes=%d",
-		e.Model, e.Provider, e.Account, e.Status, e.Attempts, e.LatencyMs, e.UploadBytes)
+	s.opts.Logger.Printf("%s model=%q provider=%q account=%q status=%d attempts=%d latency=%dms bytes=%d",
+		cmp.Or(e.Kind, "transcribe"), e.Model, e.Provider, e.Account, e.Status, e.Attempts, e.LatencyMs, e.UploadBytes)
 }
 
 func (s *Server) handleModels(w http.ResponseWriter, r *http.Request) {

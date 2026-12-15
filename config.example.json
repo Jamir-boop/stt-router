@@ -34,6 +34,13 @@
       "accounts": [
         { "name": "azure-1", "api_key": "your_speech_resource_key_here", "enabled": true }
       ]
+    },
+    "tokenrouter": {
+      "type": "openai",
+      "base_url": "https://api.tokenrouter.com/v1",
+      "accounts": [
+        { "name": "tokenrouter-1", "api_key": "sk-your-tokenrouter-key-here", "enabled": true }
+      ]
     }
   },
   "models": {
@@ -49,6 +56,12 @@
     ],
     "mai-transcribe-2.5": [
       { "provider": "azure", "model": "MAI-Transcribe-2.5" }
+    ],
+    "cleanup": [
+      { "provider": "tokenrouter", "model": "deepseek/deepseek-v4.1-flash-1214-free", "params": { "reasoning_effort": "low" } },
+      { "provider": "tokenrouter", "model": "deepseek/deepseek-v4.1-flash-1017-free", "params": { "thinking": { "type": "disabled" } } },
+      { "provider": "tokenrouter", "model": "z-ai/glm-5.3-flash-free", "params": { "reasoning_effort": "low" } },
+      { "provider": "groq", "model": "openai/gpt-oss-120b", "params": { "reasoning_effort": "low" } }
     ]
   }
 }

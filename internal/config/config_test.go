@@ -1,6 +1,8 @@
 package config
 
 import (
+	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -72,6 +74,22 @@ func TestValidationErrors(t *testing.T) {
 			`{"models":{"m":[]}}`,
 			`needs at least one target`,
 		},
+		"params is an array": {
+			`{"providers":{"x":{"type":"openai","base_url":"https://a"}},"models":{"m":[{"provider":"x","model":"y","params":["a"]}]}}`,
+			`models.m[0].params: must be a JSON object`,
+		},
+		"params is null": {
+			`{"providers":{"x":{"type":"openai","base_url":"https://a"}},"models":{"m":[{"provider":"x","model":"y","params":null}]}}`,
+			`models.m[0].params: must be a JSON object`,
+		},
+		"params on elevenlabs": {
+			`{"providers":{"x":{"type":"elevenlabs","base_url":"https://a"}},"models":{"m":[{"provider":"x","model":"y","params":{"a":1}}]}}`,
+			`models.m[0].params: is valid only for providers of type "openai"`,
+		},
+		"params on azure-speech": {
+			`{"providers":{"x":{"type":"azure-speech","base_url":"https://a"}},"models":{"m":[{"provider":"x","model":"y","params":{"a":1}}]}}`,
+			`models.m[0].params: is valid only for providers of type "openai"`,
+		},
 		"unknown field": {
 			`{"listen":"127.0.0.1:1","bogus":1}`,
 			`unknown field "bogus"`,
@@ -100,6 +118,48 @@ func TestValidationErrors(t *testing.T) {
 				t.Fatalf("err = %v, want it to contain %q", err, tc.want)
 			}
 		})
+	}
+}
+
+func TestTargetParams(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "c.json")
+	body := `{"providers":{"g":{"type":"openai","base_url":"https://a"}},"models":{"m":[
+		{"provider":"g","model":"x","params":{ "reasoning_effort": "low", "thinking": {"type":"disabled"}, "temperature": null }},
+		{"provider":"g","model":"y","params":{}},
+		{"provider":"g","model":"z"}]}}`
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, _, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A saved and reloaded config, and a clone, keep the params, including a null.
+	saved := filepath.Join(t.TempDir(), "saved.json")
+	if err := Save(saved, c); err != nil {
+		t.Fatal(err)
+	}
+	reloaded, _, err := Load(saved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, cfg := range map[string]*Config{"loaded": c, "reloaded": reloaded, "clone": c.Clone()} {
+		var got []string
+		for _, tg := range cfg.Models["m"] {
+			var b bytes.Buffer
+			if len(tg.Params) > 0 {
+				if err := json.Compact(&b, tg.Params); err != nil {
+					t.Fatal(err)
+				}
+			}
+			got = append(got, b.String())
+		}
+		if want := `{"reasoning_effort":"low","thinking":{"type":"disabled"},"temperature":null}|{}|`; strings.Join(got, "|") != want {
+			t.Errorf("%s: params %q, want %s", name, got, want)
+		}
+	}
+	if b, _ := os.ReadFile(saved); strings.Count(string(b), `"params"`) != 2 {
+		t.Errorf("a target without params must not write the key:\n%s", b)
 	}
 }
 
@@ -156,6 +216,24 @@ func TestExampleConfigIsValid(t *testing.T) {
 	if a := c.Providers["azure"]; a == nil || a.Type != TypeAzureSpeech || a.Convert != ConvertFFmpeg ||
 		len(c.Models["mai-transcribe-2.5"]) != 1 || c.Models["mai-transcribe-2.5"][0].Model != "MAI-Transcribe-2.5" {
 		t.Fatalf("unexpected azure example: %+v %+v", a, c.Models["mai-transcribe-2"])
+	}
+	chain := c.Models["cleanup"]
+	if tr := c.Providers["tokenrouter"]; tr == nil || tr.Type != TypeOpenAI || tr.BaseURL != "https://api.tokenrouter.com/v1" || len(tr.Accounts) != 1 {
+		t.Fatalf("unexpected tokenrouter example: %+v", c.Providers["tokenrouter"])
+	}
+	for i, want := range []struct{ provider, model, params string }{
+		{"tokenrouter", "deepseek/deepseek-v4.1-flash-1214-free", `{"reasoning_effort":"low"}`},
+		{"tokenrouter", "deepseek/deepseek-v4.1-flash-1017-free", `{"thinking":{"type":"disabled"}}`},
+		{"tokenrouter", "z-ai/glm-5.3-flash-free", `{"reasoning_effort":"low"}`},
+		{"groq", "openai/gpt-oss-120b", `{"reasoning_effort":"low"}`},
+	} {
+		var params bytes.Buffer
+		if i < len(chain) {
+			_ = json.Compact(&params, chain[i].Params)
+		}
+		if len(chain) != 4 || chain[i].Provider != want.provider || chain[i].Model != want.model || params.String() != want.params {
+			t.Fatalf("cleanup[%d] = %+v, want %+v", i, chain, want)
+		}
 	}
 }
 

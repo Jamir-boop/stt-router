@@ -161,6 +161,7 @@ dialog .foot { display: flex; justify-content: flex-end; gap: 8px; }
 dialog .err, .login .err { color: var(--error); font-size: 13px; min-height: 1em; }
 dialog label.check { color: var(--text); font-size: 13px; }
 .target-row { display: grid; grid-template-columns: 1fr 1.4fr auto auto auto; gap: 6px; align-items: center; }
+.target-row .params { grid-column: 1 / -1; }
 .secret { font-family: var(--mono); font-size: 12px; padding: 8px; background: var(--field); border-radius: 6px; user-select: all; overflow-wrap: anywhere; }
 
 #toast { position: fixed; right: 16px; bottom: 16px; display: grid; gap: 8px; z-index: 40; max-width: min(460px, calc(100vw - 32px)); }
@@ -653,8 +654,31 @@ function renderGroups() {
             el("th", { scope: "col", class: "act", "aria-label": "Actions" }))),
           el("tbody", {}, rows)))
       : el("div", { class: "empty" }, "No accounts yet.");
-    box.append(el("div", { class: "group" }, head, table));
+    box.append(el("div", { class: "group" }, head, table, g.chat.length ? chatTable(g) : null));
   }
+}
+
+// chatState names the state of a chat row like the state of an account.
+const chatState = (c) => c.invalid ? "invalid" : c.cooldown_until ? "cooldown" : "ready";
+
+// chatTable lists the accounts that served chat completions. Each upstream model has its own cooldown.
+function chatTable(g) {
+  const rows = g.chat.map((c) => el("tr", {},
+    el("td", {}, el("span", { class: "name-cell" }, accountName({ name: c.account, state: chatState(c), cooldown_until: c.cooldown_until }))),
+    el("td", { class: "mono clip", title: c.model }, c.model),
+    el("td", { class: "num" }, nf.format(c.requests)),
+    el("td", { class: "num" + (c.errors > 0 ? " bad" : "") }, nf.format(c.errors)),
+    el("td", { class: "wide-col wrap" }, c.last_error || el("span", { class: "mu" }, "none"))));
+  return el("div", {},
+    el("div", { class: "sh-sub" }, "Chat models, each with its own cooldown"),
+    el("div", { class: "table-wrap" }, el("table", { class: "tbl" },
+      el("thead", {}, el("tr", {},
+        el("th", { scope: "col" }, "Account"),
+        el("th", { scope: "col" }, "Model"),
+        el("th", { scope: "col", class: "num count" }, "Req"),
+        el("th", { scope: "col", class: "num count" }, "Err"),
+        el("th", { scope: "col", class: "wide-col last-error" }, "Last error"))),
+      el("tbody", {}, rows))));
 }
 
 const acctPath = (g, n) => "/api/providers/" + encodeURIComponent(g) + "/accounts/" + encodeURIComponent(n);
@@ -732,10 +756,13 @@ function targetRow(t) {
   const sel = el("select", { "aria-label": "Provider group" }, state.providers.map((p) => el("option", { value: p.name }, p.name)));
   if (t) sel.value = t.provider;
   const inp = el("input", { "aria-label": "Upstream model", value: t ? t.model : "", required: true, placeholder: "upstream model" });
+  const params = el("input", { class: "params mono", "aria-label": "Params, a JSON object (optional)", value: t && t.params ? JSON.stringify(t.params) : "",
+    placeholder: 'params (optional), for example {"reasoning_effort":"low"}' });
   const row = el("div", { class: "target-row" }, sel, inp,
     el("button", { type: "button", class: "small", "aria-label": "Move up", onclick: () => row.previousElementSibling && row.parentNode.insertBefore(row, row.previousElementSibling) }, "↑"),
     el("button", { type: "button", class: "small", "aria-label": "Move down", onclick: () => row.nextElementSibling && row.parentNode.insertBefore(row.nextElementSibling, row) }, "↓"),
-    el("button", { type: "button", class: "small danger", "aria-label": "Remove target", onclick: () => row.remove() }, "✕"));
+    el("button", { type: "button", class: "small danger", "aria-label": "Remove target", onclick: () => row.remove() }, "✕"),
+    params);
   return row;
 }
 function openModel(m) {
@@ -752,8 +779,15 @@ $("m-add").addEventListener("click", () => $("m-targets").append(targetRow(null)
 $("model-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const name = $("m-name").value.trim();
-  const targets = [...$("m-targets").children].map((r) => ({ provider: r.querySelector("select").value, model: r.querySelector("input").value.trim() }));
   try {
+    const targets = [...$("m-targets").children].map((r) => {
+      const t = { provider: r.querySelector("select").value, model: r.querySelector("input").value.trim() }, raw = r.querySelector(".params").value.trim();
+      if (!raw) return t;
+      let params = null;
+      try { params = JSON.parse(raw); } catch (_) { /* not JSON: reported below */ }
+      if (!params || typeof params !== "object" || Array.isArray(params)) throw new Error("Params of " + t.provider + " / " + t.model + " must be a JSON object.");
+      return { ...t, params };
+    });
     await api("PUT", "/api/models/" + encodeURIComponent(name), { targets });
     $("model-dlg").close(); toast("Saved model " + name, "ok"); await load();
   } catch (err) { $("m-err").textContent = err.message; }
@@ -814,7 +848,8 @@ $("route-model").addEventListener("change", (e) => { sessionStorage.setItem(ROUT
 function buildFlow(m) {
   if (!m) return [el("div", { class: "empty" }, "No models. Add one in Models.")];
   const groups = new Map(state.providers.map((p) => [p.name, p]));
-  const nextIdx = m.targets.findIndex((t) => groups.get(t.provider) && groups.get(t.provider).next);
+  const stepGroups = m.targets.map((t) => stepGroup(groups.get(t.provider), t));
+  const nextIdx = stepGroups.findIndex((g) => g && g.next);
   const anyEnabled = m.targets.some((t) => groups.has(t.provider) && groups.get(t.provider).accounts.some((a) => a.enabled));
   const steps = el("ol", { class: "steps", "aria-label": "Steps for " + m.name + ", tried in order" });
   steps.addEventListener("dragover", (e) => {
@@ -825,11 +860,23 @@ function buildFlow(m) {
     else if (steps.lastChild !== dragStep) steps.append(dragStep);
   });
   steps.addEventListener("drop", (e) => e.preventDefault());
-  m.targets.forEach((t, i) => steps.append(stepNode(m, t, i, groups.get(t.provider), i === nextIdx)));
+  m.targets.forEach((t, i) => steps.append(stepNode(m, t, i, stepGroups[i], i === nextIdx)));
   return [
     steps,
     el("div", { class: "end" }, icon("stop"), el("span", {}, anyEnabled ? "All unavailable: 429 with Retry-After" : "All unavailable: 503 (no enabled account)")),
   ];
+}
+
+// stepGroup is the provider group as one step shows it. A model that served chat completions has its own
+// cooldown for each account, so the step shows those states and the account that the router picks next for it.
+function stepGroup(p, t) {
+  const rows = p ? p.chat.filter((c) => c.model === t.model) : [];
+  if (!rows.length) return p;
+  const accounts = p.accounts.map((a) => {
+    const c = rows.find((r) => r.account === a.name);
+    return { ...a, state: a.enabled ? (c ? chatState(c) : "ready") : "disabled", cooldown_until: c && c.cooldown_until };
+  });
+  return { ...p, accounts, next: p.chat_next[t.model] || "" };
 }
 
 function deadReason(p) {
@@ -947,11 +994,11 @@ function renderLog() {
     const l = logs[i];
     if (st === "ok" && l.status !== 200) continue;
     if (st === "err" && l.status === 200) continue;
-    if (q && ![l.client_key, l.model, l.provider, l.account, l.upstream_model, l.error, String(l.status)].join(" ").toLowerCase().includes(q)) continue;
+    if (q && ![l.client_key, l.kind, l.model, l.provider, l.account, l.upstream_model, l.error, String(l.status)].join(" ").toLowerCase().includes(q)) continue;
     rows.push(el("tr", {},
       el("td", { title: l.time }, time(l.time)),
       el("td", {}, l.client_key || el("span", { class: "mu" }, "none")),
-      el("td", { class: "mono" }, l.model || ""), el("td", {}, l.provider || ""), el("td", {}, l.account || ""),
+      el("td", { class: "mono" }, l.model || "", l.kind ? [" ", el("span", { class: "tag" }, l.kind)] : null), el("td", {}, l.provider || ""), el("td", {}, l.account || ""),
       el("td", { class: "mono" }, l.upstream_model || ""),
       el("td", { class: "num" }, l.audio_seconds ? dur(l.audio_seconds) : ""),
       el("td", { class: "num" }, bytes(l.upload_bytes || 0)),

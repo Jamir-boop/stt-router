@@ -116,12 +116,25 @@ type accountView struct {
 	LastErrorAt   time.Time `json:"last_error_at,omitzero"`
 }
 
+// chatView is the state of one account for one upstream chat model, which has its own cooldown.
+type chatView struct {
+	Account       string    `json:"account"`
+	Model         string    `json:"model"`
+	CooldownUntil time.Time `json:"cooldown_until,omitzero"`
+	Invalid       bool      `json:"invalid,omitempty"`
+	Requests      int64     `json:"requests"`
+	Errors        int64     `json:"errors"`
+	LastError     string    `json:"last_error,omitempty"`
+}
+
 type providerView struct {
-	Name     string        `json:"name"`
-	Type     string        `json:"type"`
-	BaseURL  string        `json:"base_url"`
-	Accounts []accountView `json:"accounts"`
-	Next     string        `json:"next"` // the account pick would choose now for a small upload; empty when none is usable
+	Name     string            `json:"name"`
+	Type     string            `json:"type"`
+	BaseURL  string            `json:"base_url"`
+	Accounts []accountView     `json:"accounts"`
+	Chat     []chatView        `json:"chat"`      // accounts that served chat completions, per upstream model
+	ChatNext map[string]string `json:"chat_next"` // for each of those models, the account pick would choose now; absent when none is usable
+	Next     string            `json:"next"`      // the account pick would choose now for a small upload; empty when none is usable
 }
 
 func (s *Server) apiStatus(w http.ResponseWriter, r *http.Request) error {
@@ -132,10 +145,17 @@ func (s *Server) apiStatus(w http.ResponseWriter, r *http.Request) error {
 	if totals.Day != now.Local().Format(time.DateOnly) {
 		totals.Today = Counter{}
 	}
+	inConfig := map[string]bool{} // the chat groups of the targets in the config
+	for _, targets := range cfg.Models {
+		for _, t := range targets {
+			inConfig[chatGroup(t.Provider, t.Model)] = true
+		}
+	}
 	providers := make([]providerView, 0, len(cfg.Providers))
 	for _, name := range sortedNames(cfg.Providers) {
 		p := cfg.Providers[name]
-		pv := providerView{Name: name, Type: p.Type, BaseURL: p.BaseURL, Accounts: []accountView{}}
+		pv := providerView{Name: name, Type: p.Type, BaseURL: p.BaseURL, Accounts: []accountView{}, Chat: []chatView{}, ChatNext: map[string]string{}}
+		chatModels := map[string]bool{}
 		for _, a := range p.Accounts {
 			st := s.acct(name, a.Name)
 			v := accountView{
@@ -153,6 +173,25 @@ func (s *Server) apiStatus(w http.ResponseWriter, r *http.Request) error {
 				v.State, v.CooldownUntil = "cooldown", st.CooldownUntil
 			}
 			pv.Accounts = append(pv.Accounts, v)
+			chat := s.chatStates(name, a.Name)
+			for _, model := range sortedNames(chat) {
+				cs := chat[model]
+				// A state that was never used was only looked at by the rotation. A model that left the config is not shown.
+				if cs.Requests == 0 || !inConfig[chatGroup(name, model)] {
+					continue
+				}
+				c := chatView{Account: a.Name, Model: model, Requests: cs.Requests, Errors: cs.Errors, LastError: cs.LastError}
+				if now.Before(cs.CooldownUntil) {
+					c.CooldownUntil, c.Invalid = cs.CooldownUntil, cs.Invalid
+				}
+				pv.Chat = append(pv.Chat, c)
+				chatModels[model] = true
+			}
+		}
+		for model := range chatModels {
+			if a, _, _ := s.choose(chatGroup(name, model), p, 0, false, nil, &skips{}); a != nil {
+				pv.ChatNext[model] = a.Name
+			}
 		}
 		if a, _, _ := s.choose(name, p, 0, false, nil, &skips{}); a != nil {
 			pv.Next = a.Name
@@ -268,7 +307,7 @@ func (s *Server) apiAddAccount(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	s.mu.Lock()
-	delete(s.accounts, accountKey(group, derefOr(in.Name)))
+	s.forgetAccount(group, derefOr(in.Name))
 	s.mu.Unlock()
 	writeJSON(w, http.StatusCreated, map[string]string{"status": "created"})
 	return nil
@@ -302,13 +341,11 @@ func (s *Server) apiEditAccount(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	s.mu.Lock()
-	a := s.acct(group, name)
 	if newName != name {
-		delete(s.accounts, accountKey(group, name))
-		s.accounts[accountKey(group, newName)] = a
+		s.renameAccount(group, name, newName)
 	}
 	if keyChanged {
-		a.Invalid, a.CooldownUntil, a.RateFails, a.ServerFails = false, time.Time{}, 0, 0
+		s.clearCooldowns(group, newName)
 	}
 	s.markDirty()
 	s.mu.Unlock()
@@ -330,7 +367,7 @@ func (s *Server) apiDeleteAccount(w http.ResponseWriter, r *http.Request) error 
 		return err
 	}
 	s.mu.Lock()
-	delete(s.accounts, accountKey(group, name))
+	s.forgetAccount(group, name)
 	s.markDirty()
 	s.mu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
@@ -343,8 +380,7 @@ func (s *Server) apiResetAccount(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	s.mu.Lock()
-	a := s.acct(group, name)
-	a.Invalid, a.CooldownUntil, a.RateFails, a.ServerFails = false, time.Time{}, 0, 0
+	s.clearCooldowns(group, name)
 	s.markDirty()
 	s.mu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]string{"status": "reset"})

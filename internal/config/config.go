@@ -100,6 +100,9 @@ func (a *Account) UnmarshalJSON(b []byte) error {
 type Target struct {
 	Provider string `json:"provider"`
 	Model    string `json:"model"`
+	// Params is a JSON object for chat completions (openai type only). Its keys are merged over
+	// the client request; a key with the value null is deleted from it.
+	Params json.RawMessage `json:"params,omitempty"`
 }
 
 // Duration is a time.Duration written as a Go duration string ("10m").
@@ -312,11 +315,22 @@ func (c *Config) Validate() error {
 			add("%s: needs at least one target", where)
 		}
 		for i, t := range ts {
-			if _, ok := c.Providers[t.Provider]; !ok {
+			p, ok := c.Providers[t.Provider]
+			if !ok {
 				add("%s[%d]: unknown provider %q", where, i, t.Provider)
 			}
 			if t.Model == "" {
 				add("%s[%d]: model is required", where, i)
+			}
+			if len(t.Params) == 0 {
+				continue
+			}
+			var params map[string]json.RawMessage
+			if json.Unmarshal(t.Params, &params) != nil || params == nil {
+				add("%s[%d].params: must be a JSON object", where, i)
+			}
+			if p != nil && p.Type != TypeOpenAI {
+				add("%s[%d].params: is valid only for providers of type %q", where, i, TypeOpenAI)
 			}
 		}
 	}

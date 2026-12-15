@@ -9,6 +9,7 @@ You run one small binary on your machine. Your apps send OpenAI-style transcript
 - One static Go binary, standard library only. Linux first; it also builds for macOS and Windows.
 - OpenAI-compatible `POST /v1/audio/transcriptions`, so OpenAI SDKs and tools work without changes.
 - A Realtime transcription WebSocket at `GET /v1/realtime` for live audio, with a simple energy VAD. Each turn is one normal batch request.
+- OpenAI-compatible `POST /v1/chat/completions` for transcript cleanup with an LLM. It has the same fallback chains, account rotation, and cooldowns, and each upstream model has its own cooldown.
 - All five response formats (`json`, `text`, `verbose_json`, `srt`, `vtt`) for every provider. The router makes the subtitles itself, so `srt` and `vtt` also work with Groq and ElevenLabs.
 - ElevenLabs Scribe mapped to the OpenAI shapes, with word timestamps, speakers, and segments.
 - Microsoft MAI-Transcribe-2.5 through the Azure Speech fast transcription API, mapped the same way.
@@ -115,6 +116,7 @@ stt-router help
 | Method and path | Description |
 | --- | --- |
 | `POST /v1/audio/transcriptions` | Transcribe an upload (multipart form). |
+| `POST /v1/chat/completions` | Clean up a transcript with an LLM (JSON body, no streaming). See "Chat completions". |
 | `GET /v1/realtime` | Live transcription over a WebSocket (see below). |
 | `GET /v1/models` | The model names this router serves. |
 | `GET /healthz` | Always `200` with `{"status":"ok"}`. No auth. |
@@ -245,6 +247,50 @@ Diarization needs mono audio. The router cannot know the channel count without d
 
 Azure errors (`{"error": {"code": "...", "message": "..."}}`) follow the normal rules: 401 and 403 mark the key invalid, 429 cools down (with `Retry-After`), 5xx and 408 back off, and other 4xx go back to the client.
 
+## Chat completions (transcript cleanup)
+
+`POST /v1/chat/completions` sends a chat request to an LLM, for example to clean up a transcript. A client needs only a base URL and a model name. The route uses the same client keys, accounts, cooldowns, request log, and totals as transcription.
+
+In this example config, the model `cleanup` tries two TokenRouter models, then a third one, then Groq:
+
+```json
+"providers": {
+  "tokenrouter": {
+    "type": "openai",
+    "base_url": "https://api.tokenrouter.com/v1",
+    "accounts": [{ "name": "tokenrouter-1", "api_key": "env:TOKENROUTER_API_KEY" }]
+  }
+},
+"models": {
+  "cleanup": [
+    { "provider": "tokenrouter", "model": "deepseek/deepseek-v4.1-flash-1214-free", "params": { "reasoning_effort": "low" } },
+    { "provider": "tokenrouter", "model": "deepseek/deepseek-v4.1-flash-1017-free", "params": { "thinking": { "type": "disabled" } } },
+    { "provider": "tokenrouter", "model": "z-ai/glm-5.3-flash-free", "params": { "reasoning_effort": "low" } },
+    { "provider": "groq", "model": "openai/gpt-oss-120b", "params": { "reasoning_effort": "low" } }
+  ]
+}
+```
+
+Point the client at the router: base URL `http://127.0.0.1:8330/v1`, model `cleanup`, and a client key as the API key (any text when no client keys are set).
+
+```sh
+curl http://127.0.0.1:8330/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model": "cleanup", "messages": [{"role": "user", "content": "Fix this text: um so i think we should uh ship it"}]}'
+```
+
+Rules:
+
+- Only `openai` type providers serve chat. The router skips the other targets of the model. A model with no `openai` target answers 400.
+- The body is a JSON object of at most 1 MB (else 413) with a string `model` (else 400). `"stream": true` answers 400, because the router does not stream.
+- For each target, the router sets `model` to the target `model`. Then it merges the target `params` over the request, key by key. A key with the value `null` in `params` deletes that key from the request. `params` is valid only for `openai` targets. The dashboard Models editor shows `params` as JSON for each target.
+- The router sends the request to `{base_url}/chat/completions` with the account key as a Bearer token. A 200 response goes back to the client as it is. A 200 that is not JSON counts as a server error.
+- One attempt has a fixed timeout of 15 seconds. A timeout, a network error, 5xx, 408, 429, or 402 puts the account in cooldown and goes to the next account, then to the next target. 429 without `Retry-After` uses the normal backoff (30 s, doubling). 401 and 403 mark the account invalid for that model.
+- Another 4xx means the provider refuses this request, for example a parameter that it does not know. The router does not try other accounts of the same target, but it goes to the next target, because another provider can accept the request. When no target accepts it, the last upstream 4xx goes back to the client. When every account is cooling down or busy, the answer is 429 with `Retry-After`. With no enabled account, it is 503.
+- Each upstream model has its own state for each account: cooldown, counters, and rotation. Groq limits requests per model, so a 429 for `groq-1` and `openai/gpt-oss-20b` does not stop `groq-1` for other models or for transcription. `max_concurrent` counts the requests in flight for one account and one model. The state is in the state file, and Reset and a new key clear it too.
+- The dashboard lists these states under the accounts of each group, and in the Routing view for a model that served chat requests.
+- The request log marks these requests with `kind` `chat`. The log and the totals never hold the messages.
+
 ## Configuration
 
 The config is one JSON file. Default path: `$XDG_CONFIG_HOME/stt-router/config.json`, else `~/.config/stt-router/config.json` (on macOS and Windows, the OS config directory). The state file is `$XDG_STATE_HOME/stt-router/state.json`, else `~/.local/state/stt-router/state.json`.
@@ -280,7 +326,7 @@ Provider group:
 | Key | Description |
 | --- | --- |
 | `type` | `openai`, `elevenlabs`, or `azure-speech`. |
-| `base_url` | For `openai`, the URL before `/audio/transcriptions`, for example `https://api.groq.com/openai/v1` or `https://api.openai.com/v1`. For `elevenlabs`, `https://api.elevenlabs.io` (the default). For `azure-speech`, the resource endpoint, for example `https://your-resource.cognitiveservices.azure.com`. |
+| `base_url` | For `openai`, the URL before `/audio/transcriptions` and `/chat/completions`, for example `https://api.groq.com/openai/v1` or `https://api.openai.com/v1`. For `elevenlabs`, `https://api.elevenlabs.io` (the default). For `azure-speech`, the resource endpoint, for example `https://your-resource.cognitiveservices.azure.com`. |
 | `convert` | `azure-speech` only. `"off"` (the default) or `"ffmpeg"`. See "Audio formats and `convert`". |
 | `accounts` | List of accounts. |
 
@@ -292,11 +338,11 @@ Account:
 | `api_key` | | The provider key, or `env:NAME`. |
 | `enabled` | `true` | Disabled accounts are never used. |
 | `weight` | `1` | An account with weight 2 gets twice the requests of an account with weight 1. |
-| `max_concurrent` | `0` (no limit) | Requests in flight on this account. |
+| `max_concurrent` | `0` (no limit) | Requests in flight on this account. For chat completions: on this account and one upstream model. |
 | `max_file_mb` | `0` (no limit) | Skip this account for bigger uploads. Use `25` for the Groq free tier. |
 | `plain_json` | `false` | The upstream supports only `json` and `text`. |
 
-Target: `{"provider": "<group name>", "model": "<upstream model>"}`.
+Target: `{"provider": "<group name>", "model": "<upstream model>"}`, with an optional `"params": {...}`. `params` is a JSON object for chat completions. It is valid only for `openai` providers. See "Chat completions".
 
 The router validates the config at start and lists every problem it finds. Unknown keys are errors, so a typo does not go unnoticed.
 
@@ -315,7 +361,7 @@ An account is usable when it is enabled, not in cooldown, under `max_concurrent`
 | 401, 403 | The account is marked `invalid` for 24 h. Try the next account. Use "Reset" in the dashboard after you fix the key. Changing the key also clears it. |
 | 402, or ElevenLabs `quota_exceeded` | Cooldown `quota_cooldown` (1 h). Try the next account. |
 | 5xx, 408, timeout, network error | Backoff: 5 s, doubling, up to 5 min. Try the next account. |
-| other 4xx | Return the error to the client at once. No cooldown, no retry. |
+| other 4xx | Return the error to the client at once. No cooldown, no retry. (A chat completion goes to the next target first.) |
 
 When no account of any target is usable, the answer is 429 with `Retry-After` set to the soonest cooldown end.
 
@@ -347,12 +393,12 @@ The dashboard uses these endpoints. They need `Authorization: Bearer <management
 
 | Method and path | Description |
 | --- | --- |
-| `GET /api/status` | Totals, provider groups with account states and the `next` account, models, client keys. |
+| `GET /api/status` | Totals, provider groups with account states and the `next` account, the chat states (`chat`, and `chat_next` for the next account of each chat model), models, client keys. |
 | `GET /api/logs` | The request log. |
 | `POST /api/providers/{group}/accounts` | Add an account. |
 | `PUT /api/providers/{group}/accounts/{name}` | Change an account. Omitted fields keep their values; an empty `api_key` keeps the key. |
 | `DELETE /api/providers/{group}/accounts/{name}` | Delete an account. |
-| `POST /api/providers/{group}/accounts/{name}/reset` | Clear the cooldown and the invalid mark. |
+| `POST /api/providers/{group}/accounts/{name}/reset` | Clear the cooldown and the invalid mark, also of the chat states of the account. |
 | `POST /api/providers/{group}/accounts/{name}/test` | Send the test WAV. Optional body `{"model": "..."}`. |
 | `PUT /api/models/{name}` | Create or replace a model: `{"targets": [...]}`. |
 | `DELETE /api/models/{name}` | Delete a model. |
@@ -364,7 +410,7 @@ The dashboard uses these endpoints. They need `Authorization: Bearer <management
 - On a loopback address (`127.0.0.1`, `::1`, `localhost`) with no client keys, clients need no key. On any other address the router refuses to start unless the config has client keys and a management key.
 - With `keyless_loopback`, requests from a loopback peer address need no key, so local programs keep working when the router listens on `0.0.0.0`. The router checks only the TCP peer address, not `X-Forwarded-For`. Do not use this option behind a reverse proxy on the same computer: then every request comes from loopback.
 - Keys are compared in constant time.
-- The router never logs keys or audio. The request log stores the client key name, not the key.
+- The router never logs keys, audio, or chat messages. The request log stores the client key name, not the key.
 - If an upstream error text contains the account key, the router masks it before it stores or returns the text.
 - The config and state files are written with mode 0600, in a directory with mode 0700.
 - The dashboard is one embedded page with no external requests, served with a strict Content Security Policy. The management key is kept in `sessionStorage` of the browser tab.
@@ -387,7 +433,7 @@ The router overhead is a few tenths of a millisecond plus one extra copy of the 
 
 ## Limits
 
-- Only transcription. There is no `/v1/audio/translations` and no streaming responses. The realtime endpoint is turn-based: it is not a token stream.
+- Transcription, and chat completions for transcript cleanup. There is no `/v1/audio/translations` and no streaming responses (`"stream": true` answers 400). The realtime endpoint is turn-based: it is not a token stream.
 - The router stores the whole upload before it sends the first byte upstream. This adds the upload time to the latency, and it is what makes retries on other accounts possible.
 - One process owns the state. Do not run two routers on the same state file.
 - Changes to `listen`, timeouts, and limits need a restart. The dashboard edits accounts, models, and client keys only.

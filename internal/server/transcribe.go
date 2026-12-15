@@ -170,6 +170,12 @@ func (s *Server) handleTranscribe(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	s.failExhausted(w, fail, &sk, form.model, form.format, lastErr)
+}
+
+// failExhausted ends a request that no target could serve. format is the response_format of a
+// transcription, and empty for a chat completion.
+func (s *Server) failExhausted(w http.ResponseWriter, fail func(status int, typ, code, msg string), sk *skips, model, format, lastErr string) {
 	suffix := ""
 	if lastErr != "" {
 		suffix = "; last error: " + lastErr
@@ -183,22 +189,22 @@ func (s *Server) handleTranscribe(w http.ResponseWriter, r *http.Request) {
 		secs := int64(math.Ceil(wait.Seconds()))
 		w.Header().Set("Retry-After", strconv.FormatInt(secs, 10))
 		fail(http.StatusTooManyRequests, "rate_limit_error", "rate_limit_exceeded",
-			fmt.Sprintf("all accounts for model %q are cooling down or busy; retry in %d s%s", form.model, secs, suffix))
+			fmt.Sprintf("all accounts for model %q are cooling down or busy; retry in %d s%s", model, secs, suffix))
 	case sk.tooBig:
 		fail(http.StatusRequestEntityTooLarge, "invalid_request_error", "file_too_large",
-			fmt.Sprintf("upload is larger than max_file_mb of every account for model %q%s", form.model, suffix))
+			fmt.Sprintf("upload is larger than max_file_mb of every account for model %q%s", model, suffix))
 	case sk.format:
 		fail(http.StatusBadRequest, "invalid_request_error", "unsupported_response_format",
-			fmt.Sprintf("response_format %q needs timestamps, and every account for model %q has plain_json set%s", form.format, form.model, suffix))
+			fmt.Sprintf("response_format %q needs timestamps, and every account for model %q has plain_json set%s", format, model, suffix))
 	case sk.unsupported:
 		fail(http.StatusUnsupportedMediaType, "invalid_request_error", "unsupported_media_type",
-			fmt.Sprintf("no target of model %q can take this audio format: azure-speech takes WAV, MP3 or FLAC%s", form.model, suffix))
+			fmt.Sprintf("no target of model %q can take this audio format: azure-speech takes WAV, MP3 or FLAC%s", model, suffix))
 	case sk.badAudio:
 		fail(http.StatusBadRequest, "invalid_request_error", "invalid_audio",
-			fmt.Sprintf("the audio could not be converted for model %q%s", form.model, suffix))
+			fmt.Sprintf("the audio could not be converted for model %q%s", model, suffix))
 	default:
 		fail(http.StatusServiceUnavailable, "server_error", "no_account",
-			fmt.Sprintf("no enabled account for model %q%s", form.model, suffix))
+			fmt.Sprintf("no enabled account for model %q%s", model, suffix))
 	}
 }
 
@@ -314,13 +320,14 @@ func (s *Server) readForm(r *http.Request, cfg *config.Config, maxBytes int64) (
 }
 
 type result struct {
-	class    upstream.Class
-	retry    time.Duration
-	status   int
-	body     []byte
-	msg      string
-	tr       *transcript.Transcript
-	canceled bool
+	class       upstream.Class
+	retry       time.Duration
+	status      int
+	body        []byte
+	contentType string // of the body of a successful response
+	msg         string
+	tr          *transcript.Transcript
+	canceled    bool
 }
 
 // attempt sends one request to one account.
@@ -339,6 +346,21 @@ func (s *Server) attempt(ctx context.Context, cfg *config.Config, group string, 
 		}
 		return result{class: upstream.ServerError, msg: err.Error()}
 	}
+	res := s.send(ctx, group, p, apiKey, hreq)
+	if res.canceled || res.class != upstream.OK {
+		return res
+	}
+	tr, err := upstream.Parse(p.Type, res.body)
+	if err != nil {
+		return result{class: upstream.ServerError, msg: err.Error()}
+	}
+	return result{class: upstream.OK, tr: tr}
+}
+
+// send runs an upstream request through the transport of the provider group and sorts the answer.
+// ctx is the context of the client request, to tell a client abort from a timeout. A successful
+// result has the response body and its content type.
+func (s *Server) send(ctx context.Context, group string, p *config.Provider, apiKey string, hreq *http.Request) result {
 	resp, err := (&http.Client{Transport: s.transport(group)}).Do(hreq)
 	if err != nil {
 		if ctx.Err() != nil {
@@ -371,9 +393,5 @@ func (s *Server) attempt(ctx context.Context, cfg *config.Config, group string, 
 		return result{class: class, retry: retry, status: resp.StatusCode, body: body,
 			msg: fmt.Sprintf("HTTP %d: %s", resp.StatusCode, upstream.ErrorMessage(resp.StatusCode, body))}
 	}
-	tr, err := upstream.Parse(p.Type, body)
-	if err != nil {
-		return result{class: upstream.ServerError, msg: err.Error()}
-	}
-	return result{class: upstream.OK, tr: tr}
+	return result{class: upstream.OK, body: body, contentType: resp.Header.Get("Content-Type")}
 }
