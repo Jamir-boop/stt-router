@@ -15,6 +15,8 @@ You run one small binary on your machine. Your apps send OpenAI-style transcript
 - Microsoft MAI-Transcribe-2.5 through the Azure Speech fast transcription API, mapped the same way.
 - Model names with fallback chains, for example `auto` = Groq first, then ElevenLabs.
 - Least recently used choice among accounts, with weights, concurrency limits, and per-account file size limits.
+- Long PCM WAV uploads are split at silences into parts that fit the file size limit, sent in parallel, and joined into one response.
+- A progress file for a desktop indicator, for batch requests from the local computer.
 - Cooldowns from `Retry-After`, from "try again in 1m2.5s" text, or exponential backoff. Bad keys are marked invalid.
 - Cooldowns, counters, and the request log survive a restart.
 - The upload is read once and replayed for each attempt. It is never decoded or re-encoded, unless an `azure-speech` group sets `convert: "ffmpeg"`.
@@ -145,11 +147,47 @@ Errors use the OpenAI error shape:
 | 400 | Bad form: no file, no model, bad `response_format`, or bad `temperature`. Also a format that every account refuses (`plain_json`), a bad `num_speakers` for Azure Speech, and audio that `ffmpeg` could not convert when no other target is left (`invalid_audio`). |
 | 401 | Missing or wrong client key. |
 | 404 | Unknown model. |
-| 413 | Upload over `max_upload_mb`, or over the `max_file_mb` of every account. |
+| 413 | Upload over `max_upload_mb`, or over the `max_file_mb` of every account, or every account that got it answered 413. |
 | 415 | `unsupported_media_type`: no target can take the audio format. Only `azure-speech` targets refuse formats (they take WAV, MP3 and FLAC). |
 | 429 | All accounts are cooling down or busy. `Retry-After` is the soonest cooldown end, in seconds. |
 | 503 | No enabled account for the model. |
 | other 4xx | The upstream refused the request (bad audio, bad parameter). The upstream error is passed through. |
+
+## Long WAV uploads
+
+A long recording can be bigger than the file size limit of the preferred provider (the Groq free tier takes 25 MB, about 13 minutes of 16 kHz mono WAV). The router splits such an upload, so it stays on that provider. No client change is necessary.
+
+- When: the upload is a 16-bit PCM WAV, mono or stereo (the router reads the RIFF chunks in any order), and it is bigger than the split limit. The split limit is 95 % of the smallest `max_file_mb` of the enabled accounts of the first target of the model. Without such a limit, the router does not split. Other formats go as they are.
+- Where: each part is at most the split limit and at most 10 minutes. Near each maximum cut point, the router looks back up to 30 s for the quietest 100 ms (with the VAD energy measure) and cuts there, on a sample frame. Each part is a WAV of its own: a new header and a range of the original samples. Parts do not overlap.
+- How: each part goes through the normal routing (targets in order, account rotation, cooldowns, `max_file_mb`, `convert`, fallback). The parts run in parallel, at most one per enabled account of the first target. Each part gets the fields of the client, `prompt` too. A part without speech (no 100 ms of speech frames for the VAD) is not sent, because Whisper invents text on silence. Its time still counts.
+- Result: the router joins the parts in order into one transcript. The text is joined with one space. Segment and word times move by the start time of the part, from the WAV format. Segment ids run on. The duration is the sum. The response has the `response_format` of the client and looks like a normal response.
+- Failure: if one part fails after all fallbacks, the request fails with the error of that part, and the router stops the other parts. It never returns part of the text.
+- Log: one log entry per client request. `attempts` is the sum over the parts, the provider and account are those of the last part, and the audio seconds count once. A failure has the part number in the error.
+
+## Progress file (desktop)
+
+For a `POST /v1/audio/transcriptions` request from a loopback peer address, the router writes the progress to `$XDG_RUNTIME_DIR/stt-router/progress.json`. A desktop indicator can watch this file (for example with `Gio.FileMonitor`) and needs no polling. The router does not write the file for the realtime endpoint, for chat completions, or for clients on other computers. Without `XDG_RUNTIME_DIR`, it writes no file.
+
+```json
+{"id": "9f86d081884c7d65", "state": "transcribing", "parts_done": 2, "parts_total": 7,
+ "audio_seconds": 3780.5, "started_at": "2026-12-17T10:00:00.000+01:00",
+ "updated_at": "2026-12-17T10:00:41.250+01:00"}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `id` | 16 random hex characters, one per request. |
+| `state` | `transcribing`, `retrying` (an attempt failed and the router tries another account or target), `done`, or `failed`. |
+| `parts_done`, `parts_total` | Finished parts and all parts. `parts_total` is 1 when the upload is not split. |
+| `audio_seconds` | Length of the whole upload, from the WAV header. `0` when the upload is not a WAV. |
+| `started_at`, `updated_at` | RFC 3339 times with milliseconds. |
+| `error` | Only with `failed`: a short text. It never contains a key. |
+
+- The router writes when routing starts, after each finished part, when an attempt fails and it retries, and at the end. It writes at most about 4 times per second for one request.
+- Each write is atomic: a temp file in the same directory, then a rename. The directory has mode 0700 and the file mode 0600.
+- 10 seconds after the final state, the router removes the file if it still has the same `id`. At shutdown, the router removes a file that one of its requests wrote.
+- When two local requests overlap, the newest one owns the file and the older one stops writing to it.
+- A failed write goes to the log once and never fails the request.
 
 ## Realtime (WebSocket)
 
@@ -241,7 +279,7 @@ MAI-Transcribe takes WAV, MP3, and FLAC only. The router finds the format from t
 | absent or `"off"` | sent as they are | the target is skipped with no penalty for its accounts, and the next target gets the upload. With no other target, the answer is 415 `unsupported_media_type`. |
 | `"ffmpeg"` | sent as they are; converted when `diarize=true` | converted to 16 kHz mono FLAC |
 
-With `convert: "ffmpeg"`, the router runs `ffmpeg` once per request, at most 2 minutes, with temp files in the spool directory that it always removes. A client abort stops `ffmpeg`. All accounts of the group get the converted file; other targets get the original bytes. If the conversion fails, the router goes to the next target and does not cool down the account. `ffmpeg` must be on `PATH`: the router checks this at start when a group sets `convert: "ffmpeg"`.
+With `convert: "ffmpeg"`, the router runs `ffmpeg` once per request (once per part of a split WAV), at most 2 minutes, with temp files in the spool directory that it always removes. A client abort stops `ffmpeg`. All accounts of the group get the converted file; other targets get the original bytes. If the conversion fails, the router goes to the next target and does not cool down the account. `ffmpeg` must be on `PATH`: the router checks this at start when a group sets `convert: "ffmpeg"`.
 
 Diarization needs mono audio. The router cannot know the channel count without decoding, so with `convert: "ffmpeg"` and `diarize=true` it also converts WAV, MP3, and FLAC uploads. Without conversion, the upload goes as it is and Azure answers.
 
@@ -338,7 +376,7 @@ Account:
 | `enabled` | `true` | Disabled accounts are never used. |
 | `weight` | `1` | An account with weight 2 gets twice the requests of an account with weight 1. |
 | `max_concurrent` | `0` (no limit) | Requests in flight on this account. For chat completions: on this account and one upstream model. |
-| `max_file_mb` | `0` (no limit) | Skip this account for bigger uploads. Use `25` for the Groq free tier. |
+| `max_file_mb` | `0` (no limit) | Skip this account for bigger uploads. Use `25` for the Groq free tier. The smallest value in the first target of a model also sets where long WAV uploads are split. |
 | `plain_json` | `false` | The upstream supports only `json` and `text`. |
 
 Target: `{"provider": "<group name>", "model": "<upstream model>"}`, with an optional `"params": {...}`. `params` is a JSON object for chat completions. It is valid only for `openai` providers. See "Chat completions".
@@ -360,6 +398,7 @@ An account is usable when it is enabled, not in cooldown, under `max_concurrent`
 | 401, 403 | The account is marked `invalid` for 24 h. Try the next account. Use "Reset" in the dashboard after you fix the key. Changing the key also clears it. |
 | 402, or ElevenLabs `quota_exceeded` | Cooldown `quota_cooldown` (1 h). Try the next account. |
 | 5xx, 408, timeout, network error | Backoff: 5 s, doubling, up to 5 min. Try the next account. |
+| 413 (transcription) | The file is too big for this account, as with `max_file_mb`. No cooldown. Try the next account, then the next target. |
 | other 4xx | Return the error to the client at once. No cooldown, no retry. (A chat completion goes to the next target first.) |
 
 When no account of any target is usable, the answer is 429 with `Retry-After` set to the soonest cooldown end.
@@ -418,7 +457,7 @@ The dashboard uses these endpoints. They need `Authorization: Bearer <management
 
 ## Performance
 
-The router reads the upload once into a spool: memory up to `spool_memory_mb`, then a temp file. It streams the multipart body to the upstream from the spool, with a known length, for each attempt. Each provider group has one shared HTTP transport with keep-alive and HTTP/2. No lock is held during an upstream call. The temp file is removed after the request, also when the client aborts.
+The router reads the upload once into a spool: memory up to `spool_memory_mb`, then a temp file. It streams the multipart body to the upstream from the spool, with a known length, for each attempt. When the `Content-Length` shows that the upload is bigger than `spool_memory_mb`, it goes straight to the temp file. Each account has its own HTTP transport with keep-alive and HTTP/2 (chat completions share one per provider group), so parallel parts of a split upload on two accounts do not share one connection, and one stalled connection cannot fail all parts. No lock is held during an upstream call. The temp file is removed after the request, also when the client aborts.
 
 The benchmark in `internal/server/bench_test.go` posts a multipart upload with `response_format=srt` to a fake upstream on loopback, once directly and once through the router. Medians of 3 runs with `make bench` (`-benchtime 3s`), Go 1.25, Intel Core i9-12900KF, Linux, in Docker:
 
@@ -426,13 +465,14 @@ The benchmark in `internal/server/bench_test.go` posts a multipart upload with `
 | --- | --- | --- | --- |
 | 64 KB | 0.12 ms | 0.48 ms | 250 KB, 402 allocs |
 | 1 MB | 0.53 ms | 2.35 ms | 1.25 MB, 407 allocs |
-| 16 MB | 9.7 ms | 44.5 ms | 8.9 MB, 423 allocs |
+| 16 MB | 9.7 ms | 44.5 ms | 0.44 MB, 412 allocs (8.9 MB before 0.7.0) |
 
 The router overhead is a few tenths of a millisecond plus one extra copy of the upload over loopback, and a temp file write above 8 MB. A real transcription takes seconds, so the overhead is small. The numbers changed by about 2x between runs on this busy desktop; run `make bench` on your own machine.
 
 ## Limits
 
 - Transcription, and chat completions for transcript cleanup. There is no `/v1/audio/translations` and no streaming responses (`"stream": true` answers 400). The realtime endpoint is turn-based: it is not a token stream.
+- Only PCM WAV uploads are split. A large compressed upload (Ogg, MP3, MP4) goes whole, so it needs an account without a file size limit.
 - The router stores the whole upload before it sends the first byte upstream. This adds the upload time to the latency, and it is what makes retries on other accounts possible.
 - One process owns the state. Do not run two routers on the same state file.
 - Changes to `listen`, timeouts, and limits need a restart. The dashboard edits accounts, models, and client keys only.

@@ -93,6 +93,37 @@ func (t *Transcript) Render(format string) ([]byte, string) {
 	}
 }
 
+// Join puts the transcripts of consecutive parts of one recording together. offsets are the
+// start times of the parts in seconds; segment and word times move by them, segment ids run on,
+// the text is joined with one space, the duration is the sum, and the language is the first one
+// that is set.
+func Join(parts []*Transcript, offsets []float64) *Transcript {
+	out := &Transcript{}
+	texts := make([]string, 0, len(parts))
+	for i, p := range parts {
+		if out.Language == "" {
+			out.Language = p.Language
+		}
+		if text := strings.TrimSpace(p.Text); text != "" {
+			texts = append(texts, text)
+		}
+		out.Duration += p.Duration
+		for _, s := range p.Segments {
+			s.ID = len(out.Segments)
+			s.Start += offsets[i]
+			s.End += offsets[i]
+			out.Segments = append(out.Segments, s)
+		}
+		for _, w := range p.Words {
+			w.Start += offsets[i]
+			w.End += offsets[i]
+			out.Words = append(out.Words, w)
+		}
+	}
+	out.Text = strings.Join(texts, " ")
+	return out
+}
+
 func (t *Transcript) subtitles(vtt bool) string {
 	segs := t.Segments
 	if len(segs) == 0 && strings.TrimSpace(t.Text) != "" {

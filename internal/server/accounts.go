@@ -281,10 +281,12 @@ func backoff(base time.Duration, n int, limit time.Duration) time.Duration {
 	return min(d, limit)
 }
 
-func (s *Server) transport(group string) *http.Transport {
+// transport returns the shared transport of a connection pool: a provider group for chat, an
+// account for transcriptions.
+func (s *Server) transport(pool string) *http.Transport {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	t := s.transports[group]
+	t := s.transports[pool]
 	if t == nil {
 		timeout := time.Duration(s.cfg.Load().RequestTimeout)
 		t = &http.Transport{
@@ -300,7 +302,7 @@ func (s *Server) transport(group string) *http.Transport {
 			MaxIdleConnsPerHost: 16,
 			WriteBufferSize:     256 << 10, // the 4 KB default costs a syscall per 4 KB of upload
 		}
-		s.transports[group] = t
+		s.transports[pool] = t
 	}
 	return t
 }

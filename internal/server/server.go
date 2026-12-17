@@ -57,6 +57,11 @@ type Server struct {
 	rtClosed bool
 	rtWG     sync.WaitGroup // realtime handlers, so Close waits for their goroutines
 
+	progressMu    sync.Mutex
+	progressOwner string       // id of the newest request that writes the progress file
+	progressPath  string       // where that request writes it
+	onProgress    func([]byte) // tests see each progress write here
+
 	saveMu sync.Mutex
 	dirty  chan struct{}
 	stop   chan struct{}
@@ -113,6 +118,12 @@ func (s *Server) Close() error {
 		s.rtWG.Wait()
 		<-s.done
 		err = s.saveState()
+		s.progressMu.Lock()
+		owner, path := s.progressOwner, s.progressPath
+		s.progressMu.Unlock()
+		if owner != "" {
+			s.removeProgress(path, owner)
+		}
 		s.mu.Lock()
 		for _, t := range s.transports {
 			t.CloseIdleConnections()

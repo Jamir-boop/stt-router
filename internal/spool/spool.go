@@ -26,19 +26,25 @@ type Spool struct {
 func New(r io.Reader, sizeHint, memLimit, maxSize int64, dir string) (*Spool, error) {
 	s := &Spool{}
 	var buf bytes.Buffer
-	if sizeHint > 0 {
-		buf.Grow(int(min(sizeHint, memLimit) + bytes.MinRead))
-	}
-	n, err := io.Copy(&buf, io.LimitReader(r, memLimit+1))
-	if err != nil {
-		return nil, err
-	}
-	if n <= memLimit {
-		if n > maxSize {
-			return nil, ErrTooLarge
+	var n int64
+	// An upload that the hint shows to be too big for memory goes straight to the file, without
+	// a memory buffer of memLimit bytes that would only be copied there.
+	if sizeHint <= memLimit {
+		if sizeHint > 0 {
+			buf.Grow(int(sizeHint + bytes.MinRead))
 		}
-		s.mem, s.size = buf.Bytes(), n
-		return s, nil
+		var err error
+		n, err = io.Copy(&buf, io.LimitReader(r, memLimit+1))
+		if err != nil {
+			return nil, err
+		}
+		if n <= memLimit {
+			if n > maxSize {
+				return nil, ErrTooLarge
+			}
+			s.mem, s.size = buf.Bytes(), n
+			return s, nil
+		}
 	}
 	f, err := os.CreateTemp(dir, "stt-router-*.upload")
 	if err != nil {
@@ -79,6 +85,22 @@ func (s *Spool) Open() io.Reader {
 		return bytes.NewReader(s.mem)
 	}
 	return io.NewSectionReader(s.file, 0, s.size)
+}
+
+// ReadAt reads from the stored data, so a caller can read ranges without the whole upload in memory.
+func (s *Spool) ReadAt(p []byte, off int64) (int, error) {
+	if s.file != nil {
+		return s.file.ReadAt(p, off)
+	}
+	return bytes.NewReader(s.mem).ReadAt(p, off)
+}
+
+// Section returns a reader of n bytes from off. Readers are independent.
+func (s *Spool) Section(off, n int64) io.Reader {
+	if s.file == nil {
+		return bytes.NewReader(s.mem[off : off+n])
+	}
+	return io.NewSectionReader(s.file, off, n)
 }
 
 // Close removes the temp file, if any.

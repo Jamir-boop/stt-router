@@ -59,17 +59,22 @@ func (v *vad) level() float64 {
 
 // isSpeech measures one frame and adapts the noise floor on non-speech.
 func (v *vad) isSpeech(f []byte) bool {
-	var sum float64
-	for i := 0; i+1 < len(f); i += 2 {
-		x := float64(int16(binary.LittleEndian.Uint16(f[i:]))) / 32768
-		sum += x * x
-	}
-	rms := math.Sqrt(sum / float64(len(f)/2))
+	rms := frameRMS(f)
 	if rms > v.level() {
 		return true
 	}
 	v.noise = (1-vadNoiseAlpha)*v.noise + vadNoiseAlpha*rms
 	return false
+}
+
+// frameRMS is the RMS of 16-bit little-endian samples, 0..1. Interleaved stereo works too.
+func frameRMS(f []byte) float64 {
+	var sum float64
+	for i := 0; i+1 < len(f); i += 2 {
+		x := float64(int16(binary.LittleEndian.Uint16(f[i:]))) / 32768
+		sum += x * x
+	}
+	return math.Sqrt(sum / float64(len(f)/2))
 }
 
 func (v *vad) pushHist(f []byte) {

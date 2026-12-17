@@ -81,3 +81,27 @@ func TestSegmentsFromTokens(t *testing.T) {
 		}
 	}
 }
+
+func TestJoin(t *testing.T) {
+	a := &Transcript{Text: " One.", Language: "", Duration: 10,
+		Segments: []Segment{{ID: 0, Start: 1, End: 2, Text: " One."}}, Words: []Word{{Word: "One.", Start: 1, End: 2}}}
+	silent := &Transcript{Duration: 5}
+	b := &Transcript{Text: "Two. ", Language: "english", Duration: 10,
+		Segments: []Segment{{ID: 0, Start: 0, End: 1, Text: "Two."}, {ID: 1, Start: 1, End: 3, Text: " Three."}},
+		Words:    []Word{{Word: "Two.", Start: 0.5, End: 1}}}
+	j := Join([]*Transcript{a, silent, b}, []float64{0, 10, 15})
+	if j.Text != "One. Two." || j.Language != "english" || j.Duration != 25 || len(j.Segments) != 3 || len(j.Words) != 2 {
+		t.Fatalf("%+v", j)
+	}
+	for i, want := range []float64{1, 15, 16} {
+		if s := j.Segments[i]; s.ID != i || s.Start != want {
+			t.Errorf("segment %d = %+v, want start %v", i, s, want)
+		}
+	}
+	if j.Words[1].Start != 15.5 || j.Words[1].End != 16 {
+		t.Errorf("word %+v", j.Words[1])
+	}
+	if b.Segments[0].Start != 0 || b.Words[0].Start != 0.5 {
+		t.Error("Join must not change its inputs")
+	}
+}

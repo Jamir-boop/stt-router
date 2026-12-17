@@ -9,7 +9,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
-	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"mime/multipart"
@@ -534,18 +533,5 @@ func (rt *rtConn) transcribe(job *rtJob) (text, code, msg string) {
 
 // wavPCM wraps 16-bit mono little-endian PCM in a WAV header.
 func wavPCM(pcm []byte, rate int) []byte {
-	b := make([]byte, 44, 44+len(pcm))
-	copy(b, "RIFF")
-	binary.LittleEndian.PutUint32(b[4:], uint32(36+len(pcm)))
-	copy(b[8:], "WAVEfmt ")
-	binary.LittleEndian.PutUint32(b[16:], 16)
-	binary.LittleEndian.PutUint16(b[20:], 1) // PCM
-	binary.LittleEndian.PutUint16(b[22:], 1) // mono
-	binary.LittleEndian.PutUint32(b[24:], uint32(rate))
-	binary.LittleEndian.PutUint32(b[28:], uint32(rate*2))
-	binary.LittleEndian.PutUint16(b[32:], 2)
-	binary.LittleEndian.PutUint16(b[34:], 16)
-	copy(b[36:], "data")
-	binary.LittleEndian.PutUint32(b[40:], uint32(len(pcm)))
-	return append(b, pcm...)
+	return append(wavHeader(rate, 1, int64(len(pcm))), pcm...)
 }

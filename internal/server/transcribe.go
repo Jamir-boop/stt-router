@@ -106,71 +106,232 @@ func (s *Server) handleTranscribe(w http.ResponseWriter, r *http.Request) {
 	}
 
 	needTS := transcript.NeedsTimestamps(form.format)
-	var sk skips
+	// shortcut: only PCM WAV is split; split large compressed uploads (with ffmpeg) when a client sends them.
+	wav, isWAV := parseWAV(form.file, form.file.Size())
+	var cuts []int64
+	if limit := splitLimit(cfg, targets); isWAV && limit > 0 && form.file.Size() > limit {
+		if cuts, err = cutPoints(form.file, wav, limit); err != nil {
+			fail(http.StatusInternalServerError, "server_error", "internal_error", "read upload: "+err.Error())
+			return
+		}
+	}
+	var prog *progress
+	if loopbackPeer(r) { // the desktop; never a LAN client or a realtime turn
+		audio := 0.0
+		if isWAV {
+			audio = wav.seconds(wav.dataLen)
+		}
+		prog = s.startProgress(max(len(cuts)-1, 1), audio)
+	}
+	// done ends the request; the progress file gets the final state from the log entry.
+	done := func() { prog.finish(entry.Status == http.StatusOK, entry.Error) }
+
+	if cuts == nil {
+		rf := s.routeFile(r.Context(), cfg, targets, &form.req, needTS, prog)
+		entry.Attempts, entry.Provider, entry.Account, entry.UpstreamModel = rf.attempts, rf.provider, rf.account, rf.upstreamModel
+		if rf.tr != nil {
+			prog.partDone()
+			entry.AudioSeconds = rf.tr.Duration
+			writeTranscript(w, &entry, rf.tr, form.format)
+		} else {
+			s.failRouted(w, r, fail, &entry, &rf, form.model, form.format)
+		}
+		done()
+		return
+	}
+
+	results, failed := s.routeParts(r.Context(), cfg, targets, form, wav, cuts, needTS, prog)
+	var last routed // the failed part, else the last part that was sent
+	for _, rf := range results {
+		entry.Attempts += rf.attempts
+		if rf.attempts > 0 {
+			last = rf
+		}
+	}
+	if failed >= 0 {
+		last = results[failed]
+	}
+	entry.Provider, entry.Account, entry.UpstreamModel = last.provider, last.account, last.upstreamModel
+	if failed < 0 && r.Context().Err() == nil {
+		trs := make([]*transcript.Transcript, len(results))
+		offsets := make([]float64, len(results))
+		for i := range results {
+			trs[i], offsets[i] = results[i].tr, wav.seconds(cuts[i])
+		}
+		tr := transcript.Join(trs, offsets)
+		entry.AudioSeconds = tr.Duration
+		writeTranscript(w, &entry, tr, form.format)
+	} else {
+		s.failRouted(w, r, fail, &entry, &last, form.model, form.format)
+		if failed >= 0 {
+			entry.Error = fmt.Sprintf("part %d of %d: %s", failed+1, len(results), entry.Error)
+		}
+	}
+	done()
+}
+
+// routeParts routes the parts of a split WAV in parallel. Each part is a WAV of its own: a new
+// header and a range of the spooled data. Each goes through the same routing as a whole upload,
+// with the client's fields, prompt included. It returns the result of each part and the index of
+// the part that failed, or -1. A failed part cancels the others.
+func (s *Server) routeParts(ctx context.Context, cfg *config.Config, targets []config.Target, form *clientForm, wav wavInfo, cuts []int64, needTS bool, prog *progress) ([]routed, int) {
+	parts := len(cuts) - 1
+	// shortcut: one worker per enabled account of the first target keeps the parts on that
+	// provider; count only the accounts that can take a part if the limits ever differ a lot.
+	workers := 0
+	for _, a := range cfg.Providers[targets[0].Provider].Accounts {
+		if a.Enabled {
+			workers++
+		}
+	}
+	workers = max(min(workers, parts), 1)
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	results := make([]routed, parts)
+	failed := -1
+	var failOnce sync.Once
+	jobs := make(chan int)
+	var wg sync.WaitGroup
+	for range workers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := range jobs {
+				if ctx.Err() != nil {
+					continue // a part failed or the client left
+				}
+				off, n := wav.dataOff+cuts[i], cuts[i+1]-cuts[i]
+				// A part with no speech gets no request; it still counts for the times and the duration.
+				if speech, err := hasSpeech(form.file.Section(off, n), wav); err == nil && !speech {
+					results[i] = routed{tr: &transcript.Transcript{Duration: wav.seconds(n)}}
+					prog.partDone()
+					continue
+				}
+				head := wavHeader(wav.rate, wav.channels, n)
+				req := form.req
+				req.File = upstream.File{Name: form.req.File.Name, ContentType: form.req.File.ContentType, Size: wavHeaderSize + n,
+					Open: func() io.Reader { return io.MultiReader(bytes.NewReader(head), form.file.Section(off, n)) }}
+				results[i] = s.routeFile(ctx, cfg, targets, &req, needTS, prog)
+				switch {
+				case results[i].tr != nil:
+					prog.partDone()
+				case !results[i].canceled:
+					failOnce.Do(func() { failed = i; cancel() })
+				}
+			}
+		}()
+	}
+feed:
+	for i := range parts {
+		select {
+		case jobs <- i:
+		case <-ctx.Done():
+			break feed
+		}
+	}
+	close(jobs)
+	wg.Wait()
+	return results, failed
+}
+
+// routed is the outcome of routing one file over the targets of a model.
+type routed struct {
+	tr                               *transcript.Transcript
+	attempts                         int
+	provider, account, upstreamModel string // of the last attempt
+	canceled                         bool
+	refused                          *result // an upstream refused the request: a 4xx other than 413
+	sk                               skips
+	lastErr                          string
+}
+
+// routeFile sends one file to the targets in order, and to the accounts of each target, until one
+// succeeds. A nil prog writes no progress.
+func (s *Server) routeFile(ctx context.Context, cfg *config.Config, targets []config.Target, req *upstream.Request, needTS bool, prog *progress) routed {
+	var out routed
 	var prep audioPrep
 	defer prep.close()
-	lastErr := ""
 	for _, t := range targets {
 		p := cfg.Providers[t.Provider]
-		req := &form.req
+		rq := req
 		if p.Type == config.TypeAzureSpeech {
-			file, err := s.azureFile(r.Context(), cfg, p, form, &prep)
-			if r.Context().Err() != nil {
-				entry.Status, entry.Error = 499, "client closed the request"
-				return
+			file, err := s.azureFile(ctx, cfg, p, req, &prep)
+			if ctx.Err() != nil {
+				out.canceled = true
+				return out
 			}
 			if err != nil {
 				// The target cannot take this audio; no account is judged.
 				if errors.Is(err, errUnsupported) {
-					sk.unsupported = true
+					out.sk.unsupported = true
 				} else {
-					sk.badAudio = true
+					out.sk.badAudio = true
 				}
-				lastErr = fmt.Sprintf("%s: %v", t.Provider, err)
+				out.lastErr = fmt.Sprintf("%s: %v", t.Provider, err)
 				continue
 			}
-			rq := form.req
-			rq.File = file
-			req = &rq
+			c := *req
+			c.File = file
+			rq = &c
 		}
 		tried := map[string]bool{}
 		for {
-			acc := s.pick(t.Provider, p, req.File.Size, needTS, tried, &sk)
+			acc := s.pick(t.Provider, p, rq.File.Size, needTS, tried, &out.sk)
 			if acc == nil {
 				break
 			}
 			tried[acc.Name] = true
-			entry.Attempts++
-			entry.Provider, entry.Account, entry.UpstreamModel = t.Provider, acc.Name, t.Model
-			res := s.attempt(r.Context(), cfg, t.Provider, p, acc, t.Model, req)
+			out.attempts++
+			out.provider, out.account, out.upstreamModel = t.Provider, acc.Name, t.Model
+			res := s.attempt(ctx, cfg, t.Provider, p, acc, t.Model, rq)
 			if res.canceled {
 				s.free(t.Provider, acc.Name)
-				entry.Status, entry.Error = 499, "client closed the request"
-				return
+				out.canceled = true
+				return out
 			}
 			audio := 0.0
 			if res.tr != nil {
 				audio = res.tr.Duration
 			}
 			s.release(t.Provider, acc.Name, res.class, res.retry, audio, res.msg)
-			switch res.class {
-			case upstream.OK:
-				entry.Status, entry.AudioSeconds = http.StatusOK, audio
-				body, ct := res.tr.Render(form.format)
-				w.Header().Set("Content-Type", ct)
-				w.WriteHeader(http.StatusOK)
-				w.Write(body)
-				return
-			case upstream.ClientError:
-				entry.Status, entry.Error = res.status, res.msg
-				writeUpstreamError(w, res.status, res.body, res.msg)
-				return
+			if res.class == upstream.OK {
+				out.tr = res.tr
+				return out
 			}
-			lastErr = fmt.Sprintf("%s/%s: %s", t.Provider, acc.Name, res.msg)
+			if res.class == upstream.ClientError {
+				if res.status != http.StatusRequestEntityTooLarge {
+					out.refused = &res
+					return out
+				}
+				// Too big for this account, like a max_file_mb skip: another account or target may take it.
+				out.sk.tooBig = true
+			}
+			out.lastErr = fmt.Sprintf("%s/%s: %s", t.Provider, acc.Name, res.msg)
+			prog.retrying()
 		}
 	}
+	return out
+}
 
-	s.failExhausted(w, fail, &sk, form.model, form.format, lastErr)
+func writeTranscript(w http.ResponseWriter, entry *LogEntry, tr *transcript.Transcript, format string) {
+	entry.Status = http.StatusOK
+	body, ct := tr.Render(format)
+	w.Header().Set("Content-Type", ct)
+	w.WriteHeader(http.StatusOK)
+	w.Write(body)
+}
+
+// failRouted answers a request whose routing did not succeed.
+func (s *Server) failRouted(w http.ResponseWriter, r *http.Request, fail func(status int, typ, code, msg string), entry *LogEntry, rf *routed, model, format string) {
+	switch {
+	case r.Context().Err() != nil || rf.canceled:
+		entry.Status, entry.Error = 499, "client closed the request"
+	case rf.refused != nil:
+		entry.Status, entry.Error = rf.refused.status, rf.refused.msg
+		writeUpstreamError(w, rf.refused.status, rf.refused.body, rf.refused.msg)
+	default:
+		s.failExhausted(w, fail, &rf.sk, model, format, rf.lastErr)
+	}
 }
 
 // failExhausted ends a request that no target could serve. format is the response_format of a
@@ -346,7 +507,9 @@ func (s *Server) attempt(ctx context.Context, cfg *config.Config, group string, 
 		}
 		return result{class: upstream.ServerError, msg: err.Error()}
 	}
-	res := s.send(ctx, group, p, apiKey, hreq)
+	// Each account has its own connections, so parallel parts on two accounts never share one
+	// HTTP/2 connection that a stall would fail at once.
+	res := s.send(ctx, accountKey(group, acc.Name), p, apiKey, hreq)
 	if res.canceled || res.class != upstream.OK {
 		return res
 	}
@@ -357,11 +520,11 @@ func (s *Server) attempt(ctx context.Context, cfg *config.Config, group string, 
 	return result{class: upstream.OK, tr: tr}
 }
 
-// send runs an upstream request through the transport of the provider group and sorts the answer.
+// send runs an upstream request through the transport named pool and sorts the answer.
 // ctx is the context of the client request, to tell a client abort from a timeout. A successful
 // result has the response body and its content type.
-func (s *Server) send(ctx context.Context, group string, p *config.Provider, apiKey string, hreq *http.Request) result {
-	resp, err := (&http.Client{Transport: s.transport(group)}).Do(hreq)
+func (s *Server) send(ctx context.Context, pool string, p *config.Provider, apiKey string, hreq *http.Request) result {
+	resp, err := (&http.Client{Transport: s.transport(pool)}).Do(hreq)
 	if err != nil {
 		if ctx.Err() != nil {
 			return result{canceled: true}

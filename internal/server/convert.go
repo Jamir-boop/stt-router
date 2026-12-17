@@ -39,19 +39,19 @@ func (a *audioPrep) close() {
 	}
 }
 
-// azureFile returns the upload as an azure-speech group must get it. The
+// azureFile returns the file of req as an azure-speech group must get it. The
 // error wraps errUnsupported when the group cannot take the format, or is
 // the conversion failure.
-func (s *Server) azureFile(ctx context.Context, cfg *config.Config, p *config.Provider, f *clientForm, a *audioPrep) (upstream.File, error) {
+func (s *Server) azureFile(ctx context.Context, cfg *config.Config, p *config.Provider, req *upstream.Request, a *audioPrep) (upstream.File, error) {
 	if !a.detected {
 		head := make([]byte, 12)
-		n, _ := io.ReadFull(f.file.Open(), head)
+		n, _ := io.ReadFull(req.File.Open(), head)
 		a.format, a.detected = upstream.DetectAudio(head[:n]), true
 	}
 	ct, ok := upstream.AzureFormats[a.format]
 	convert := p.Convert == config.ConvertFFmpeg
 	// Diarization needs mono, and the channel count is unknown without decoding.
-	if !convert || (ok && !upstream.Diarize(f.req.Extra)) {
+	if !convert || (ok && !upstream.Diarize(req.Extra)) {
 		if !ok {
 			name := a.format
 			if name == "" {
@@ -59,11 +59,11 @@ func (s *Server) azureFile(ctx context.Context, cfg *config.Config, p *config.Pr
 			}
 			return upstream.File{}, fmt.Errorf("%w: %s (azure-speech takes WAV, MP3 or FLAC; set \"convert\": \"ffmpeg\" to convert)", errUnsupported, name)
 		}
-		return upstream.File{Name: "audio." + a.format, ContentType: ct, Size: f.file.Size(), Open: f.file.Open}, nil
+		return upstream.File{Name: "audio." + a.format, ContentType: ct, Size: req.File.Size, Open: req.File.Open}, nil
 	}
 	if !a.converts {
 		a.converts = true
-		a.converted, a.convErr = s.toFLAC(ctx, cfg, f.file)
+		a.converted, a.convErr = s.toFLAC(ctx, cfg, req.File)
 	}
 	if a.convErr != nil {
 		return upstream.File{}, a.convErr
@@ -71,9 +71,9 @@ func (s *Server) azureFile(ctx context.Context, cfg *config.Config, p *config.Pr
 	return upstream.File{Name: "audio.flac", ContentType: "audio/flac", Size: a.converted.Size(), Open: a.converted.Open}, nil
 }
 
-// toFLAC converts the upload to 16 kHz mono FLAC with ffmpeg. Its temp files
+// toFLAC converts a file to 16 kHz mono FLAC with ffmpeg. Its temp files
 // are in the spool directory and are removed before it returns.
-func (s *Server) toFLAC(ctx context.Context, cfg *config.Config, src *spool.Spool) (*spool.Spool, error) {
+func (s *Server) toFLAC(ctx context.Context, cfg *config.Config, src upstream.File) (*spool.Spool, error) {
 	dir, err := os.MkdirTemp(s.opts.TempDir, "stt-router-convert-*")
 	if err != nil {
 		return nil, err
