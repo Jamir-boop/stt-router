@@ -1024,7 +1024,7 @@ func TestManagementAPI(t *testing.T) {
 	call("POST", "/api/providers/groq/accounts", `{"name":"b","api_key":"x"}`, 400)
 	call("PUT", "/api/providers/groq/accounts/b", `{"enabled":false,"weight":3}`, 200)
 	out := call("GET", "/api/status", "", 200)
-	if !strings.Contains(out, `"key_masked":"gsk_...9876"`) || !strings.Contains(out, `"state":"disabled"`) {
+	if !strings.Contains(out, `"key_masked":"...9876"`) || !strings.Contains(out, `"state":"disabled"`) {
 		t.Errorf("status %s", out)
 	}
 	call("POST", "/api/providers/groq/accounts/b/reset", "", 200)
@@ -1265,7 +1265,7 @@ func TestNetworkErrorRotates(t *testing.T) {
 
 func TestMaskKey(t *testing.T) {
 	for in, want := range map[string]string{
-		"gsk_abcdefghijklmnop": "gsk_...mnop", "short": "****", "env:GROQ_KEY": "env:GROQ_KEY",
+		"gsk_abcdefghijklmnop": "...mnop", "abcdefghijkl": "...ijkl", "abcdefghijk": "****", "short": "****", "env:GROQ_KEY": "env:GROQ_KEY",
 	} {
 		if got := MaskKey(in); got != want {
 			t.Errorf("MaskKey(%q) = %q, want %q", in, got, want)

@@ -191,3 +191,15 @@ func TestTranscriptionSkipsAnthropic(t *testing.T) {
 		t.Fatalf("status %d %s", status, body)
 	}
 }
+
+// TestChatAnthropicNoText checks that an answer with no text (max_tokens spent on thinking) is not a 200.
+func TestChatAnthropicNoText(t *testing.T) {
+	claude := newChatFake(t, func(chatCall) (int, http.Header, string) {
+		return 200, nil, `{"id":"msg_3","type":"message","role":"assistant","model":"claude-opus-5-5",
+			"content":[{"type":"thinking","thinking":"long","signature":"s"}],"stop_reason":"max_tokens","usage":{"input_tokens":12,"output_tokens":4}}`
+	})
+	e := anthropicEnv(t, claude, nil, "a")
+	if status, body, _ := e.chat(chatReq("cleanup"), ""); status == 200 || !strings.Contains(body, "no text") {
+		t.Fatalf("status %d %s", status, body)
+	}
+}

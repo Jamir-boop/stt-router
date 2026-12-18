@@ -480,8 +480,12 @@ func TestChatIsLogged(t *testing.T) {
 		t.Errorf("transcription entry %+v in %s", got, logs)
 	}
 	_, status := e.api("GET", "/api/status", "")
-	var st struct{ Totals map[string]Counter }
-	if err := json.Unmarshal([]byte(status), &st); err != nil || st.Totals["all"].Requests != 3 || st.Totals["all"].Success != 1 {
+	var st struct {
+		Totals     map[string]Counter
+		TotalsChat map[string]Counter `json:"totals_chat"`
+	}
+	if err := json.Unmarshal([]byte(status), &st); err != nil || st.Totals["all"].Requests != 3 || st.Totals["all"].Success != 1 ||
+		st.TotalsChat["all"].Requests != 2 || st.TotalsChat["today"].Requests != 2 || st.TotalsChat["all"].Success != 1 {
 		t.Errorf("totals %s (err %v)", status, err)
 	}
 	// The log has no message text and no key.

@@ -125,7 +125,9 @@ type chatView struct {
 	Invalid       bool      `json:"invalid,omitempty"`
 	Requests      int64     `json:"requests"`
 	Errors        int64     `json:"errors"`
+	LastUsed      time.Time `json:"last_used,omitzero"`
 	LastError     string    `json:"last_error,omitempty"`
+	LastErrorAt   time.Time `json:"last_error_at,omitzero"`
 }
 
 type providerView struct {
@@ -144,7 +146,7 @@ func (s *Server) apiStatus(w http.ResponseWriter, r *http.Request) error {
 	now := s.now()
 	totals := s.totals
 	if totals.Day != now.Local().Format(time.DateOnly) {
-		totals.Today = Counter{}
+		totals.Today, totals.ChatToday = Counter{}, Counter{}
 	}
 	inConfig := map[string]bool{} // the chat groups of the targets in the config
 	for _, targets := range cfg.Models {
@@ -181,7 +183,7 @@ func (s *Server) apiStatus(w http.ResponseWriter, r *http.Request) error {
 				if cs.Requests == 0 || !inConfig[chatGroup(name, model)] {
 					continue
 				}
-				c := chatView{Account: a.Name, Model: model, Requests: cs.Requests, Errors: cs.Errors, LastError: cs.LastError}
+				c := chatView{Account: a.Name, Model: model, Requests: cs.Requests, Errors: cs.Errors, LastUsed: cs.LastUsed, LastError: cs.LastError, LastErrorAt: cs.LastErrorAt}
 				if now.Before(cs.CooldownUntil) {
 					c.CooldownUntil, c.Invalid = cs.CooldownUntil, cs.Invalid
 				}
@@ -224,6 +226,7 @@ func (s *Server) apiStatus(w http.ResponseWriter, r *http.Request) error {
 		"client_auth":      len(cfg.ClientKeys) > 0 || !config.IsLoopback(s.opts.Listen),
 		"keyless_loopback": cfg.KeylessLoopback,
 		"totals":           map[string]Counter{"today": totals.Today, "all": totals.All},
+		"totals_chat":      map[string]Counter{"today": totals.ChatToday, "all": totals.ChatAll}, // the chat part of totals
 		"providers":        providers,
 		"models":           models,
 		"client_keys":      keys,

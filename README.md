@@ -436,7 +436,8 @@ The Routing panel shows the path of a request for one model. Select the model at
 - Each step shows the accounts of its provider group, with state, cooldown countdown, weight, and limits.
 - The step that gets the next request has an amber border and the word "next". In that step, the account that the router picks next is marked too. The status API gives this account in the `next` field of each provider group.
 - A step with no usable account has a dashed border and a reason, for example "all cooling".
-- The last row shows the answer when no account is usable: 429 with `Retry-After`, or 503 when no account is enabled.
+- The last row shows the answer when every step fails: 429 with `Retry-After`, or 503 when no account is enabled. A red line above it shows when no step has a usable account now.
+- A cleanup chat step shows the state of each account for its upstream model. An account with no chat request for that model yet is ready ("untried").
 
 To change the order of the steps, drag a step by its handle, or focus the handle and press Arrow Up or Arrow Down. The step menu ("...") has Move up, Move down, and Remove step. "Add step" adds a target at the end. Each change is saved to the config at once. If the save fails, the old order comes back.
 
@@ -448,7 +449,7 @@ The "Test" button sends a 0.5 second silent WAV to one account, also when the ac
 
 ## Management API
 
-The dashboard uses these endpoints. They need `Authorization: Bearer <management key>`. No response contains a full provider key or client key; keys are masked to the first 4 and last 4 characters.
+The dashboard uses these endpoints. They need `Authorization: Bearer <management key>`. No response contains a full provider key or client key; keys are masked to the last 4 characters (`...ab12`), and a key shorter than 12 characters to `****`.
 
 | Method and path | Description |
 | --- | --- |

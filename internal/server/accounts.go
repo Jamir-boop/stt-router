@@ -52,11 +52,15 @@ type Counter struct {
 	LatencyMs    int64   `json:"latency_ms_sum"`
 }
 
-// Totals are the request totals for today and for all time.
+// Totals are the request totals for today and for all time. ChatToday and ChatAll are the chat
+// completions part of Today and All; they start at zero on an upgrade, so older chat requests
+// stay in the speech part (Today or All minus the chat part).
 type Totals struct {
-	Day   string  `json:"day"`
-	Today Counter `json:"today"`
-	All   Counter `json:"all"`
+	Day       string  `json:"day"`
+	Today     Counter `json:"today"`
+	All       Counter `json:"all"`
+	ChatToday Counter `json:"chat_today"`
+	ChatAll   Counter `json:"chat_all"`
 }
 
 // LogEntry is one line of the request log.
@@ -313,9 +317,13 @@ func (s *Server) recordRequest(e LogEntry) {
 	defer s.mu.Unlock()
 	day := e.Time.Local().Format(time.DateOnly)
 	if s.totals.Day != day {
-		s.totals.Day, s.totals.Today = day, Counter{}
+		s.totals.Day, s.totals.Today, s.totals.ChatToday = day, Counter{}, Counter{}
 	}
-	for _, c := range []*Counter{&s.totals.Today, &s.totals.All} {
+	counters := []*Counter{&s.totals.Today, &s.totals.All}
+	if e.Kind == "chat" {
+		counters = append(counters, &s.totals.ChatToday, &s.totals.ChatAll)
+	}
+	for _, c := range counters {
 		c.Requests++
 		if e.Status == http.StatusOK {
 			c.Success++

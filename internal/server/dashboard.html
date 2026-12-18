@@ -30,7 +30,7 @@ h3 { font-size: 12px; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 
 main { font-size: 13px; line-height: 1.4; padding: 6px 8px 14px; max-width: 1200px; margin: 0 auto; display: grid; gap: 10px; }
 section { min-width: 0; }
-.sub { color: var(--muted); font-size: 11px; font-family: var(--mono); overflow-wrap: anywhere; }
+.sub { color: var(--muted); font-size: 12px; font-family: var(--mono); overflow-wrap: anywhere; }
 .ic { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; display: block; }
 
 button { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--control); background: var(--surface); color: var(--text); cursor: pointer; line-height: 1.4; }
@@ -40,7 +40,7 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 button.primary:hover { box-shadow: inset 0 0 0 1px var(--action-ink); }
 button.danger { color: var(--error); }
 button:disabled, button:disabled:hover { color: var(--disabled); border-color: var(--border); background: var(--surface); box-shadow: none; cursor: default; }
-button.ib { display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 1px solid transparent; border-radius: 5px; background: none; color: var(--muted); flex: none; }
+button.ib { display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 1px solid transparent; border-radius: 5px; background: none; color: var(--muted); flex: none; }
 button.ib:hover, button.ib[aria-expanded="true"] { background: var(--interaction); color: var(--text); border-color: transparent; }
 button.ib:disabled, button.ib:disabled:hover { color: var(--disabled); background: none; border-color: transparent; }
 input, select, textarea { font: inherit; font-size: 13px; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--control); background: var(--field); color: var(--text); min-width: 0; }
@@ -54,31 +54,36 @@ label.inline { display: inline-flex; align-items: center; gap: 5px; font-size: 1
 
 .num { font-variant-numeric: tabular-nums; text-align: right; }
 .mu { color: var(--muted); }
-.mono { font-family: var(--mono); font-size: 11px; }
+.mono { font-family: var(--mono); font-size: 12px; }
 .ok, .st-ok { color: var(--success); }
 .warn { color: var(--accent); }
 .bad, .st-err { color: var(--error); }
 .st-ok, .st-err { font-weight: 600; }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; flex: none; }
 .dot.off { background: none; border: 1.5px solid currentColor; }
-.tag { font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--accent); white-space: nowrap; }
+.tag { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--accent); white-space: nowrap; }
 
 /* Section header rule */
 .sh { display: flex; align-items: center; gap: 8px; min-height: 26px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
 .sh .sp { flex: 1; }
 .sh select { padding: 1px 4px; max-width: min(50vw, 240px); }
-.sh-sub { color: var(--muted); font-size: 11px; margin: 3px 0 4px; }
+.sh-sub { color: var(--muted); font-size: 12px; margin: 3px 0 4px; }
+.legend { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.legend > span { display: inline-flex; align-items: center; gap: 5px; }
 
 /* Totals: 2-row ledger table */
 table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
 .tot th, .tot td { padding: 0 6px; height: 22px; text-align: right; white-space: nowrap; }
-.tot th { font-size: 11px; font-weight: 500; color: var(--muted); border-bottom: 1px solid var(--border); }
+.tot th { font-size: 12px; font-weight: 500; color: var(--muted); border-bottom: 1px solid var(--border); }
 .tot thead th { height: 26px; }
-.tot th:first-child { text-align: left; padding-left: 0; }
-.tot h2 { color: var(--text); }
+.tot thead th:first-child { text-align: left; padding-left: 0; white-space: normal; }
+.tot h2 { color: var(--text); display: inline; margin-right: 8px; }
+.fresh { font-weight: 400; color: var(--muted); white-space: nowrap; }
+.fresh.bad { color: var(--error); }
 .tot td { font-weight: 600; }
-.tot tbody th { color: var(--muted); font-size: inherit; font-weight: 400; border-bottom: 0; }
-.tot tbody tr + tr > * { border-top: 1px solid color-mix(in srgb, var(--border) 50%, transparent); }
+.tot tbody th { color: var(--muted); font-size: inherit; font-weight: 400; border-bottom: 0; text-align: left; }
+.tot tbody th.kind { color: var(--text); font-weight: 600; padding-left: 0; vertical-align: top; }
+.tot tbody + tbody > tr:first-child > *, .tot tbody tr + tr > * { border-top: 1px solid color-mix(in srgb, var(--border) 50%, transparent); }
 .tot .act { width: 1%; padding: 0; text-align: right; }
 
 /* Routing: 24 px step lines + indented account line */
@@ -86,21 +91,26 @@ table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nu
 .steps { list-style: none; margin: 0; padding: 0; display: grid; }
 .step { border-bottom: 1px solid color-mix(in srgb, var(--border) 35%, transparent); }
 .step.dragging { outline: 1px dashed var(--accent); outline-offset: -1px; background: var(--surface); }
-.step-line { display: grid; grid-template-columns: 22px 14px minmax(0, 1fr) fit-content(40%) 22px; align-items: center; column-gap: 6px; min-height: 24px; }
+.step-line { display: grid; grid-template-columns: 24px 14px minmax(0, 1fr) fit-content(40%) 24px; align-items: center; column-gap: 6px; min-height: 24px; }
 button.handle { color: var(--control); cursor: grab; }
-.step .n { font-size: 11px; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
+.step .n { font-size: 12px; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
 .step.next .n { color: var(--accent); font-weight: 700; }
-.step .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.step .t { display: flex; align-items: baseline; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.step .t > * { flex: none; }
+.step .t .um, .step .t .chip { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.step .t .chip { flex-shrink: 100; } /* the params shrink before the model name */
+.chip { font-family: var(--mono); font-size: 12px; color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; }
 .step .t b { font-weight: 600; }
 .step.dead .t { color: var(--muted); }
-.reason { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.accs { display: flex; flex-wrap: wrap; gap: 2px 10px; padding: 0 0 4px 42px; font-size: 12px; }
-.acc-btn { display: inline-flex; align-items: center; gap: 5px; padding: 1px 3px; margin: -1px -3px; border: 0; border-radius: 4px; background: none; color: var(--text); font: inherit; min-height: 20px; text-align: left; cursor: pointer; }
+.reason { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.accs { display: flex; flex-wrap: wrap; gap: 2px 10px; padding: 0 0 4px 44px; font-size: 12px; }
+.acc-btn { display: inline-flex; align-items: center; gap: 5px; padding: 1px 3px; margin: -1px -3px; border: 0; border-radius: 4px; background: none; color: var(--text); font: inherit; min-height: 24px; text-align: left; cursor: pointer; }
 .acc-btn .an { min-width: 0; overflow-wrap: anywhere; }
 .acc-btn .warn { white-space: nowrap; }
 .acc-btn:hover, .acc-btn[aria-expanded="true"] { background: var(--interaction); }
 .acc-btn.pick .an { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; }
 .end { display: flex; align-items: center; gap: 6px; min-height: 22px; padding-left: 20px; font-size: 12px; color: var(--muted); }
+.end.alarm { color: var(--error); font-weight: 600; }
 
 /* Accounts, Models, Client keys, Request log tables */
 .group + .group { margin-top: 8px; }
@@ -108,31 +118,38 @@ button.handle { color: var(--control); cursor: grab; }
 .gh .gh-meta { min-width: 0; flex: 1; }
 .table-wrap { overflow-x: auto; max-width: 100%; }
 .tbl th, .tbl td { height: 22px; padding: 0 6px; border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent); vertical-align: middle; white-space: nowrap; font-size: 12px; }
-.tbl th { font-size: 11px; font-weight: 500; color: var(--muted); text-align: left; border-bottom-color: var(--border); background: var(--bg); position: sticky; top: 0; z-index: 1; }
+.tbl th { font-size: 12px; font-weight: 500; color: var(--muted); text-align: left; border-bottom-color: var(--border); background: var(--bg); position: sticky; top: 0; z-index: 1; }
 .tbl th.num, .tbl td.num { text-align: right; }
 .tbl th:first-child, .tbl td:first-child { padding-left: 0; }
 .tbl th.act, .tbl td.act { width: 1%; padding-right: 0; text-align: right; }
 .tbl tbody tr:hover { background: var(--interaction); }
 .tbl tbody tr:last-child td { border-bottom: 0; }
-.tbl td.mono { font-size: 11px; }
+.tbl td.mono { font-size: 12px; }
+.tbl caption { caption-side: top; text-align: left; color: var(--muted); font-size: 12px; padding: 3px 0 4px; }
 .tbl td.wrap { white-space: normal; min-width: 160px; max-width: 360px; overflow-wrap: anywhere; padding-top: 2px; padding-bottom: 2px; }
 .tbl td.clip { max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
-.name-cell { display: inline-flex; align-items: baseline; gap: 6px; white-space: normal; overflow-wrap: anywhere; }
+.name-cell { display: inline-flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; white-space: normal; overflow-wrap: anywhere; }
 .name-cell .dot { align-self: center; }
 .name-cell .warn { white-space: nowrap; }
 .group table { table-layout: fixed; }
-.group th.act { width: 28px; }
-.group .count { width: 60px; }
+.group th.act { width: 30px; }
+.group .count { width: 76px; }
+.group .count.short { width: 48px; }
 .group .last-used { width: 80px; }
 .group .key, .group .audio { width: clamp(76px, 8vw, 100px); }
 .group .last-error { width: 26%; }
 .group td.num { overflow-wrap: anywhere; white-space: normal; }
 .group td.wrap { min-width: 0; }
+#log td.wrap { min-width: 120px; }
 .wide-col { display: none; }
+.narrow-line { display: block; white-space: normal; overflow-wrap: anywhere; color: var(--muted); font-size: 12px; }
+button.err-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; width: 100%; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font-size: 12px; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+button.err-text:hover { background: none; }
+button.err-text[aria-expanded="true"] { display: block; }
 .empty { padding: 6px 0; color: var(--muted); font-size: 12px; }
 
 .chain { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
-.chain .t { font-family: var(--mono); font-size: 11px; color: var(--text); }
+.chain .t { font-family: var(--mono); font-size: 12px; color: var(--text); }
 .chain .arrow { color: var(--muted); }
 
 .filters { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 5px 0; }
@@ -143,10 +160,10 @@ button.handle { color: var(--control); cursor: grab; }
 .menu-wrap { display: inline-flex; max-width: 100%; vertical-align: middle; }
 .menu { position: fixed; z-index: 30; width: max-content; min-width: min(170px, calc(100vw - 12px)); max-width: calc(100vw - 12px); max-height: calc(100vh - 12px); overflow: auto; display: grid; padding: 4px; background: var(--surface); border: 1px solid var(--control); border-radius: 7px; box-shadow: 0 6px 18px rgba(0, 0, 0, .5); font-size: 12px; }
 .menu[hidden] { display: none; }
-.menu .menu-meta { padding: 4px 8px 6px; margin-bottom: 3px; border-bottom: 1px solid var(--border); color: var(--muted); font-family: var(--mono); font-size: 11px; overflow-wrap: anywhere; }
+.menu .menu-meta { padding: 4px 8px 6px; margin-bottom: 3px; border-bottom: 1px solid var(--border); color: var(--muted); font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
 .menu button, .menu button:disabled { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: transparent; text-align: left; padding: 5px 8px; border-radius: 4px; white-space: nowrap; }
 .menu button:not(:disabled):hover, .menu button:focus-visible { background: var(--interaction); }
-.menu button .m-right { margin-left: auto; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; padding-left: 10px; }
+.menu button .m-right { margin-left: auto; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; padding-left: 10px; }
 
 /* Login card & dialogs */
 .login { width: calc(100% - 16px); max-width: 380px; margin: 12vh auto; }
@@ -162,16 +179,32 @@ dialog .err, .login .err { color: var(--error); font-size: 13px; min-height: 1em
 dialog label.check { color: var(--text); font-size: 13px; }
 .target-row { display: grid; grid-template-columns: 1fr 1.4fr auto auto auto; gap: 6px; align-items: center; }
 .target-row .params { grid-column: 1 / -1; }
+.params { display: grid; gap: 4px; }
+.field-err { color: var(--error); font-size: 12px; }
+details.adv { display: grid; gap: 12px; }
+details.adv > summary { cursor: pointer; color: var(--muted); font-size: 12px; width: max-content; }
+details.adv[open] > summary { margin-bottom: 12px; }
 .secret { font-family: var(--mono); font-size: 12px; padding: 8px; background: var(--field); border-radius: 6px; user-select: all; overflow-wrap: anywhere; }
 
 #toast { position: fixed; right: 16px; bottom: 16px; display: grid; gap: 8px; z-index: 40; max-width: min(460px, calc(100vw - 32px)); }
-.toast { color: var(--text); background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--accent); padding: 8px 12px; border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, .45); overflow-wrap: anywhere; }
+#toast > div { display: grid; gap: 8px; }
+.toast { display: flex; align-items: flex-start; gap: 8px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--accent); padding: 8px 12px; border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, .45); overflow-wrap: anywhere; }
+.toast > span { flex: 1; }
 .toast.bad { border-left-color: var(--error); }
 .toast.ok { border-left-color: var(--success); }
 
 @media (min-width: 700px) {
   main { padding: 12px 18px 24px; gap: 14px; }
   .wide-col { display: table-cell; }
+  .narrow-line { display: none; }
+}
+@media (pointer: coarse) {
+  button.ib { width: 32px; height: 32px; }
+  .acc-btn { min-height: 32px; }
+  .step-line { grid-template-columns: 32px 14px minmax(0, 1fr) fit-content(40%) 32px; }
+  .accs { padding-left: 52px; }
+  .group th.act { width: 38px; }
+  input, select, textarea, main input, main select { font-size: 16px; }
 }
 @media (max-width: 520px) {
   dialog .row { grid-template-columns: 1fr; }
@@ -187,6 +220,7 @@ dialog label.check { color: var(--text); font-size: 13px; }
   <symbol id="i-rf" viewBox="0 0 16 16"><path d="M13.5 8A5.5 5.5 0 1 1 11.9 4.1"/><path d="M12.5 1.5v3h-3"/></symbol>
   <symbol id="i-out" viewBox="0 0 16 16"><path d="M6.5 2.5h-4v11h4M10.5 5l3 3-3 3M13.5 8h-7"/></symbol>
   <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+  <symbol id="i-x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
   <symbol id="i-stop" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M4.2 11.8l7.6-7.6"/></symbol>
 </svg>
 
@@ -209,10 +243,10 @@ dialog label.check { color: var(--text); font-size: 13px; }
 <div id="app" hidden>
   <main>
     <section aria-labelledby="h-totals">
-      <table class="tot">
+      <table class="tot" aria-labelledby="h-totals">
         <thead>
           <tr>
-            <th scope="col"><h2 id="h-totals">Totals</h2></th>
+            <th scope="col" colspan="2"><h2 id="h-totals" tabindex="-1">Totals</h2> <span id="fresh" class="fresh"></span></th>
             <th scope="col">Requests</th>
             <th scope="col">Audio</th>
             <th scope="col">OK</th>
@@ -220,45 +254,54 @@ dialog label.check { color: var(--text); font-size: 13px; }
             <th scope="col" class="act" id="app-menu-slot" aria-label="Dashboard actions"></th>
           </tr>
         </thead>
-        <tbody id="totals"></tbody>
+        <tbody id="tot-speech"></tbody>
+        <tbody id="tot-chat"></tbody>
       </table>
     </section>
 
     <section aria-labelledby="h-routing">
       <div class="sh">
-        <h2 id="h-routing">Routing</h2>
+        <h2 id="h-routing" tabindex="-1">Routing</h2>
         <span class="sp"></span>
-        <label class="inline" for="route-model">model <select id="route-model"></select></label>
+        <label class="inline" for="route-model">Model <select id="route-model"></select></label>
         <button type="button" class="ib" id="add-step" aria-label="Add step" title="Add step"><svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg></button>
       </div>
+      <div class="sh-sub" id="route-kind"></div>
       <div class="flow" id="routing-flow"></div>
+      <div class="sh-sub legend">
+        <span><i class="dot ok" aria-hidden="true"></i> ready</span>
+        <span><i class="dot warn" aria-hidden="true"></i> cooling down, with the time left</span>
+        <span><i class="dot bad" aria-hidden="true"></i> invalid key</span>
+        <span><i class="dot off mu" aria-hidden="true"></i> disabled</span>
+        <span><span class="tag">next</span> the step and account (underlined) that get the next request</span>
+      </div>
     </section>
 
     <section aria-labelledby="h-accounts">
-      <div class="sh"><h2 id="h-accounts">Accounts</h2></div>
+      <div class="sh"><h2 id="h-accounts" tabindex="-1">Accounts</h2></div>
       <div id="groups"></div>
     </section>
 
     <section aria-labelledby="h-models">
       <div class="sh">
-        <h2 id="h-models">Models</h2>
+        <h2 id="h-models" tabindex="-1">Models</h2>
         <span class="sp"></span>
         <button type="button" class="ib" id="add-model" aria-label="Add model" title="Add model"><svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg></button>
       </div>
-      <div class="table-wrap"><table class="tbl">
-        <thead><tr><th scope="col">Model</th><th scope="col">Target chain (tried in order)</th><th scope="col" class="act" aria-label="Actions"></th></tr></thead>
+      <div class="table-wrap" role="region" aria-label="Models table" tabindex="0"><table class="tbl" aria-labelledby="h-models">
+        <thead><tr><th scope="col">Model</th><th scope="col">Chain (steps tried in order)</th><th scope="col" class="act" aria-label="Actions"></th></tr></thead>
         <tbody id="models"></tbody>
       </table></div>
     </section>
 
     <section aria-labelledby="h-keys">
       <div class="sh">
-        <h2 id="h-keys">Client keys</h2>
+        <h2 id="h-keys" tabindex="-1">Client keys</h2>
         <span class="sp"></span>
         <button type="button" class="ib" id="add-key" aria-label="Add key" title="Add key"><svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg></button>
       </div>
       <div class="sh-sub" id="auth-note"></div>
-      <div class="table-wrap"><table class="tbl">
+      <div class="table-wrap" role="region" aria-label="Client keys table" tabindex="0"><table class="tbl" aria-labelledby="h-keys">
         <thead><tr><th scope="col">Name</th><th scope="col">Key</th><th scope="col" class="act" aria-label="Actions"></th></tr></thead>
         <tbody id="keys"></tbody>
       </table></div>
@@ -266,7 +309,7 @@ dialog label.check { color: var(--text); font-size: 13px; }
 
     <section aria-labelledby="h-log">
       <div class="sh">
-        <h2 id="h-log">Request log</h2>
+        <h2 id="h-log" tabindex="-1">Request log</h2>
         <span class="sub" id="log-count"></span>
         <span class="sp"></span>
         <label class="check" for="auto"><input type="checkbox" id="auto" checked> Auto refresh</label>
@@ -281,11 +324,11 @@ dialog label.check { color: var(--text); font-size: 13px; }
           <option value="err">Errors</option>
         </select>
       </div>
-      <div class="table-wrap" style="max-height: 560px"><table class="tbl">
+      <div class="table-wrap" role="region" aria-label="Request log table" tabindex="0" style="max-height: 560px"><table class="tbl" aria-labelledby="h-log">
         <thead><tr>
-          <th scope="col">Time</th><th scope="col">Client</th><th scope="col">Model</th><th scope="col">Provider</th>
-          <th scope="col">Account</th><th scope="col">Upstream model</th><th scope="col" class="num">Audio</th>
-          <th scope="col" class="num">Upload</th><th scope="col" class="num">Latency</th><th scope="col" class="num">Tries</th>
+          <th scope="col">Time</th><th scope="col" class="wide-col">Client</th><th scope="col">Model</th><th scope="col" class="wide-col">Provider</th>
+          <th scope="col" class="wide-col">Account</th><th scope="col" class="wide-col">Upstream model</th><th scope="col" class="wide-col num">Audio</th>
+          <th scope="col" class="wide-col num">Upload</th><th scope="col" class="wide-col num">Latency</th><th scope="col" class="wide-col num">Tries</th>
           <th scope="col">Status</th><th scope="col">Error</th>
         </tr></thead>
         <tbody id="log"></tbody>
@@ -302,17 +345,18 @@ dialog label.check { color: var(--text); font-size: 13px; }
       <label for="a-key">API key <input id="a-key" type="password" autocomplete="off" placeholder="gsk_... or env:NAME"></label>
     </div>
     <div class="sub" id="a-key-note"></div>
-    <div class="row">
-      <label for="a-weight">Weight <input id="a-weight" type="number" min="1" step="1" value="1"></label>
-      <label for="a-conc">Max concurrent (0 = no limit) <input id="a-conc" type="number" min="0" step="1" value="0"></label>
-    </div>
-    <div class="row">
-      <label for="a-mb">Max file MB (0 = no limit) <input id="a-mb" type="number" min="0" step="1" value="0"></label>
-      <div>
-        <label class="check" for="a-enabled"><input type="checkbox" id="a-enabled" checked> Enabled</label>
+    <label class="check" for="a-enabled"><input type="checkbox" id="a-enabled" checked> Enabled</label>
+    <details class="adv" id="a-adv">
+      <summary>Advanced</summary>
+      <div class="row">
+        <label for="a-weight">Weight <input id="a-weight" type="number" min="1" step="1" value="1"></label>
+        <label for="a-conc">Max concurrent (0 = no limit) <input id="a-conc" type="number" min="0" step="1" value="0"></label>
+      </div>
+      <div class="row">
+        <label for="a-mb">Max file MB (0 = no limit) <input id="a-mb" type="number" min="0" step="1" value="0"></label>
         <label class="check" for="a-plain"><input type="checkbox" id="a-plain"> Plain JSON only</label>
       </div>
-    </div>
+    </details>
     <div class="err" id="a-err" role="alert"></div>
     <div class="foot"><button type="button" data-close>Cancel</button><button class="primary" type="submit">Save</button></div>
   </form>
@@ -321,11 +365,11 @@ dialog label.check { color: var(--text); font-size: 13px; }
 <dialog id="model-dlg" aria-labelledby="model-title">
   <form method="dialog" id="model-form">
     <h2 id="model-title">Model</h2>
-    <label for="m-name">Client model name <input id="m-name" required autocomplete="off"></label>
+    <label for="m-name">Model name (clients send it) <input id="m-name" required autocomplete="off"></label>
     <fieldset style="border:0;padding:0;margin:0;display:grid;gap:6px">
-      <legend class="muted" style="font-size:12px;margin-bottom:4px">Targets, tried in order</legend>
-      <div id="m-targets" style="display:grid;gap:6px"></div>
-      <div><button type="button" id="m-add" class="small">Add target</button></div>
+      <legend class="mu" style="font-size:12px;margin-bottom:4px">Steps, tried in order</legend>
+      <div id="m-targets" style="display:grid;gap:12px"></div>
+      <div><button type="button" id="m-add">Add step</button></div>
     </fieldset>
     <div class="err" id="m-err" role="alert"></div>
     <div class="foot"><button type="button" data-close>Cancel</button><button class="primary" type="submit">Save</button></div>
@@ -340,6 +384,7 @@ dialog label.check { color: var(--text); font-size: 13px; }
     <div id="k-result" hidden>
       <div class="sub">Copy this key now. It is not shown again.</div>
       <div class="secret" id="k-secret"></div>
+      <button type="button" id="k-copy" style="margin-top:8px">Copy key</button>
     </div>
     <div class="err" id="k-err" role="alert"></div>
     <div class="foot"><button type="button" data-close>Close</button><button class="primary" type="submit" id="k-save">Add</button></div>
@@ -350,15 +395,16 @@ dialog label.check { color: var(--text); font-size: 13px; }
   <form method="dialog" id="step-form">
     <h2 id="step-title">Add step</h2>
     <div class="row">
-      <label for="s-provider">Provider group <select id="s-provider" required></select></label>
+      <label for="s-provider">Provider <select id="s-provider" required></select></label>
       <label for="s-model">Upstream model <input id="s-model" required autocomplete="off" placeholder="upstream model"></label>
     </div>
+    <div id="s-params"></div>
     <div class="err" id="s-err" role="alert"></div>
     <div class="foot"><button type="button" data-close>Cancel</button><button class="primary" type="submit">Add</button></div>
   </form>
 </dialog>
 
-<div id="toast" role="status" aria-live="polite"></div>
+<div id="toast"><div id="toast-ok" role="status"></div><div id="toast-bad"></div></div>
 
 <script>
 "use strict";
@@ -366,6 +412,7 @@ const $ = (id) => document.getElementById(id);
 const KEY = "stt-router-mgmt-key";
 const SVG_NS = "http://www.w3.org/2000/svg";
 let state = null, logs = [], skew = 0, timer = null;
+let loadedAt = 0, offlineSince = 0; // times of the last good load and of the first failed one since
 
 function el(tag, attrs, ...children) {
   const e = document.createElement(tag);
@@ -389,10 +436,18 @@ function icon(name) {
   return s;
 }
 
+// toast shows a message. A success goes away after 5 s; an error stays until it is closed, so it is not lost.
+// Never put a key value in a message.
 function toast(msg, kind) {
-  const t = el("div", { class: "toast " + (kind || "") }, msg);
-  $("toast").append(t);
-  setTimeout(() => t.remove(), kind === "bad" ? 9000 : 5000);
+  if (kind !== "bad") {
+    const t = el("div", { class: "toast " + (kind || "") }, el("span", {}, msg));
+    $("toast-ok").append(t);
+    setTimeout(() => t.remove(), 5000);
+    return;
+  }
+  const t = el("div", { class: "toast bad", role: "alert" }, el("span", {}, msg),
+    el("button", { type: "button", class: "ib", "aria-label": "Close message", title: "Close", onclick: () => t.remove() }, icon("x")));
+  $("toast-bad").append(t);
 }
 
 async function api(method, path, body) {
@@ -510,7 +565,7 @@ window.addEventListener("resize", () => { if (openMenu) positionMenu(openMenu.tr
 
 // App-level menu in the Totals header row
 $("app-menu-slot").append(menu("More", [
-  { text: "Refresh now", icon: "rf", rightId: "updated", run: () => load().catch((e) => toast(e.message, "bad")) },
+  { text: "Refresh now", icon: "rf", rightId: "updated", run: () => load(true).catch((e) => toast(e.message, "bad")) },
   { text: "Sign out", icon: "out", run: () => showLogin("") },
 ], null, { meta: "stt-router", metaId: "meta" }));
 
@@ -538,40 +593,81 @@ function start() {
   }, 5000);
 }
 
-async function load() {
-  const [s, l] = await Promise.all([api("GET", "/api/status"), api("GET", "/api/logs")]);
+// load fetches the status and the log. byUser is true after an action of the user: then a table that
+// holds keyboard focus is rebuilt too, and the focus moves to the same control or the section heading.
+async function load(byUser) {
+  let s, l;
+  try {
+    [s, l] = await Promise.all([api("GET", "/api/status"), api("GET", "/api/logs")]);
+    loadedAt = Date.now(); offlineSince = 0;
+  } catch (e) {
+    offlineSince = offlineSince || Date.now();
+    throw e;
+  } finally { paintFresh(); }
   state = s; logs = l.entries || [];
   skew = Date.parse(s.now) - Date.now();
-  render();
+  render(byUser);
 }
 
-function render() {
+// paintFresh shows the age of the data. The 1 s cooldown tick calls it, so it needs no timer of its own.
+function paintFresh() {
+  const f = $("fresh");
+  if (offlineSince) {
+    f.className = "fresh bad";
+    f.textContent = "Offline since " + new Date(offlineSince).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ", data is stale";
+  } else if (loadedAt) {
+    const sec = Math.floor((Date.now() - loadedAt) / 1000);
+    f.className = "fresh";
+    f.textContent = "Updated " + (sec < 60 ? sec + " s" : Math.floor(sec / 60) + " min") + " ago";
+  }
+}
+
+// focusFk focuses the control with the data-fk key, else the heading: a stable place after a rebuild.
+function focusFk(fk, headingId) {
+  const f = fk && document.querySelector('[data-fk="' + CSS.escape(fk) + '"]');
+  (f || $(headingId)).focus();
+}
+
+function render(byUser) {
   $("meta").textContent = "v" + state.version + " · " + state.listen;
   $("updated").textContent = new Date().toLocaleTimeString();
-  // A rebuild would drop keyboard focus, so a table that holds focus waits for the next refresh.
-  const focused = (id) => $(id).contains(document.activeElement);
+  // A rebuild would drop keyboard focus, so on a timed refresh a table that holds focus waits for the next one.
+  const table = (id, build, headingId) => {
+    const box = $(id), had = box.contains(document.activeElement);
+    if ((had && !byUser) || (openMenu && box.contains(openMenu.trigger))) return;
+    const fk = had && document.activeElement.dataset.fk;
+    build();
+    if (had && !box.contains(document.activeElement)) focusFk(fk, headingId);
+  };
   renderTotals();
   renderRouting();
-  if (!focused("groups")) renderGroups();
-  if (!focused("models")) renderModels();
-  if (!focused("keys")) renderKeys();
-  if (!focused("log")) renderLog();
+  table("groups", renderGroups, "h-accounts");
+  table("models", renderModels, "h-models");
+  table("keys", renderKeys, "h-keys");
+  table("log", renderLog, "h-log");
 }
 
 function renderTotals() {
-  const tb = $("totals"); tb.replaceChildren();
-  for (const [label, c] of [["Today", state.totals.today], ["All", state.totals.all]]) {
-    const has = c.requests > 0;
-    const okPct = has ? (c.success === c.requests ? "100%" : (100 * c.success / c.requests).toFixed(1) + "%") : "n/a";
-    const okCls = has && c.success === c.requests ? "ok" : has ? null : "mu";
-    const lat = has ? (c.latency_ms_sum / c.requests / 1000).toFixed(2) + " s" : "n/a";
-    tb.append(el("tr", {},
-      el("th", { scope: "row" }, label),
-      el("td", {}, nf.format(c.requests)),
-      el("td", {}, (c.audio_seconds / 3600).toFixed(2) + " h"),
-      el("td", { class: okCls }, okPct),
-      el("td", { class: has ? null : "mu" }, lat),
-      el("td", { class: "act" })));
+  for (const kind of ["speech", "chat"]) {
+    const rows = ["today", "all"].map((period, i) => {
+      const t = state.totals[period], ch = state.totals_chat[period];
+      // The server counts chat apart; speech is the rest. Chat from before that split counts as speech.
+      const c = kind === "chat" ? ch : { requests: t.requests - ch.requests, success: t.success - ch.success,
+        audio_seconds: t.audio_seconds, latency_ms_sum: t.latency_ms_sum - ch.latency_ms_sum };
+      const has = c.requests > 0;
+      const okPct = has ? (c.success === c.requests ? "100%" : (100 * c.success / c.requests).toFixed(1) + "%") : "n/a";
+      const okCls = has && c.success === c.requests ? "ok" : has ? null : "mu";
+      const lat = has ? (c.latency_ms_sum / c.requests / 1000).toFixed(2) + " s" : "n/a";
+      return el("tr", {},
+        i ? null : el("th", { scope: "rowgroup", rowspan: 2, class: "kind" }, kind === "chat" ? "Chat" : "Speech"),
+        el("th", { scope: "row" }, i ? "All" : "Today"),
+        el("td", {}, nf.format(c.requests)),
+        el("td", {}, kind === "chat" ? "" : (c.audio_seconds / 3600).toFixed(2) + " h"),
+        el("td", { class: okCls }, okPct),
+        el("td", { class: has ? null : "mu" }, lat),
+        el("td", { class: "act" }));
+    });
+    $("tot-" + kind).replaceChildren(...rows);
   }
 }
 
@@ -607,7 +703,7 @@ function updateCooldowns() {
     } else if (badge.dataset.state === "cooldown") badge.lastChild.data = dur(left);
   }
 }
-setInterval(updateCooldowns, 1000);
+setInterval(() => { updateCooldowns(); paintFresh(); }, 1000);
 
 function accountMenuItems(g, a, withDelete) {
   const items = [
@@ -620,71 +716,118 @@ function accountMenuItems(g, a, withDelete) {
   return items;
 }
 
+// stepKinds returns the kinds ("speech", "chat") of the models that have a step on provider g.
+function stepKinds(g) {
+  return new Set(state.models.filter((m) => m.targets.some((t) => t.provider === g.name)).map(modelKind));
+}
+
+// chatModelsOf lists the upstream models of g that a chat step uses or that have a chat row.
+function chatModelsOf(g) {
+  const models = new Set(g.chat.map((c) => c.model));
+  for (const m of state.models) if (modelKind(m) === "chat") for (const t of m.targets) if (t.provider === g.name) models.add(t.model);
+  return [...models].sort();
+}
+
+// chatSum adds up the chat rows of an account. The newest error wins, also over the account's own (from Test).
+function chatSum(g, a) {
+  const sum = { requests: 0, errors: 0, last_used: "", last_error: a.last_error, last_error_at: a.last_error_at || "" };
+  for (const c of g.chat) {
+    if (c.account !== a.name) continue;
+    sum.requests += c.requests; sum.errors += c.errors;
+    if ((c.last_used || "") > sum.last_used) sum.last_used = c.last_used;
+    if (c.last_error && (c.last_error_at || "") >= sum.last_error_at) { sum.last_error = c.last_error; sum.last_error_at = c.last_error_at || ""; }
+  }
+  return sum;
+}
+
+// narrowLine is the last error as a second line under a name; CSS shows it only below 700 px,
+// where the Last error column is hidden.
+const narrowLine = (text) => text ? el("span", { class: "narrow-line" }, text) : null;
+
 function renderGroups() {
   const box = $("groups"); box.replaceChildren();
-  if (!state.providers.length) box.append(el("div", { class: "empty" }, "No provider groups in the config."));
+  if (!state.providers.length) box.append(el("div", { class: "empty" }, "No providers yet. Add one under \"providers\" in the config file."));
   for (const g of state.providers) {
+    // The account counters count speech only. A provider that serves chat only shows the sum of its chat
+    // rows instead; a provider that serves both says so in the column names.
+    const kinds = stepKinds(g), chatOnly = g.type === "anthropic" || (kinds.has("chat") && !kinds.has("speech"));
+    const [reqLabel, errLabel] = chatOnly ? ["Chat req", "Chat err"] : kinds.has("chat") ? ["Speech req", "Speech err"] : ["Req", "Err"];
+    const hid = "g-" + state.providers.indexOf(g);
     const head = el("div", { class: "gh" },
-      el("div", { class: "gh-meta" }, el("h3", {}, g.name), el("span", { class: "sub" }, g.type + " · " + g.base_url)),
-      el("button", { type: "button", class: "ib", "aria-label": "Add account to " + g.name, title: "Add account", onclick: () => openAccount(g.name, null) }, icon("plus")));
+      el("div", { class: "gh-meta" }, el("h3", { id: hid }, g.name), el("span", { class: "sub" }, g.type + " · " + g.base_url)),
+      el("button", { type: "button", class: "ib", "aria-label": "Add account to " + g.name, title: "Add account", "data-fk": "ga:" + g.name, onclick: () => openAccount(g.name, null) }, icon("plus")));
     const rows = g.accounts.map((a) => {
+      const n = chatOnly ? chatSum(g, a) : a;
       return el("tr", {},
         el("td", {}, el("span", { class: "name-cell" },
           accountName(a),
           a.inflight ? el("span", { class: "mu" }, a.inflight + " running") : null,
-          a.plain_json ? el("span", { class: "mu" }, "json only") : null)),
+          a.plain_json ? el("span", { class: "mu" }, "json only") : null),
+          narrowLine(n.last_error)),
         el("td", { class: "wide-col mono clip", title: a.key_masked }, a.key_masked),
-        el("td", { class: "num" }, nf.format(a.requests)),
-        el("td", { class: "wide-col num" }, dur(a.audio_seconds)),
-        el("td", { class: "num" + (a.errors > 0 ? " bad" : "") }, nf.format(a.errors)),
-        el("td", { class: "num mu", title: a.last_used ? new Date(a.last_used).toLocaleString() : "never" }, shortAgo(a.last_used)),
-        el("td", { class: "wide-col wrap", title: a.last_error_at ? "at " + new Date(a.last_error_at).toLocaleString() : null }, a.last_error || el("span", { class: "mu" }, "none")),
-        el("td", { class: "act" }, menu("Actions for " + a.name, accountMenuItems(g, a, true))));
+        el("td", { class: "num" }, nf.format(n.requests)),
+        chatOnly ? null : el("td", { class: "wide-col num" }, dur(a.audio_seconds)),
+        el("td", { class: "num" + (n.errors > 0 ? " bad" : "") }, nf.format(n.errors)),
+        el("td", { class: "num mu", title: n.last_used ? new Date(n.last_used).toLocaleString() : "never" }, shortAgo(n.last_used)),
+        el("td", { class: "wide-col wrap", title: n.last_error_at ? "at " + new Date(n.last_error_at).toLocaleString() : null }, n.last_error || el("span", { class: "mu" }, "none")),
+        el("td", { class: "act" }, menu("Actions for " + a.name, accountMenuItems(g, a, true), "a:" + g.name + "/" + a.name)));
     });
     const table = g.accounts.length
-      ? el("div", { class: "table-wrap" }, el("table", { class: "tbl" },
+      ? el("div", { class: "table-wrap", role: "region", "aria-label": "Accounts of " + g.name, tabindex: 0, "data-fk": "w:" + g.name },
+          el("table", { class: "tbl", "aria-labelledby": hid },
           el("thead", {}, el("tr", {},
             el("th", { scope: "col" }, "Name"),
             el("th", { scope: "col", class: "wide-col key" }, "Key"),
-            el("th", { scope: "col", class: "num count" }, "Req"),
-            el("th", { scope: "col", class: "wide-col num audio" }, "Audio"),
-            el("th", { scope: "col", class: "num count" }, "Err"),
+            el("th", { scope: "col", class: "num count" + (reqLabel === "Req" ? " short" : "") }, reqLabel),
+            chatOnly ? null : el("th", { scope: "col", class: "wide-col num audio" }, "Audio"),
+            el("th", { scope: "col", class: "num count" + (errLabel === "Err" ? " short" : "") }, errLabel),
             el("th", { scope: "col", class: "num last-used" }, "Last used"),
             el("th", { scope: "col", class: "wide-col last-error" }, "Last error"),
             el("th", { scope: "col", class: "act", "aria-label": "Actions" }))),
           el("tbody", {}, rows)))
-      : el("div", { class: "empty" }, "No accounts yet.");
-    box.append(el("div", { class: "group" }, head, table, g.chat.length ? chatTable(g) : null));
+      : el("div", { class: "empty" }, "No accounts yet. Use + to add an account to " + g.name + ".");
+    const chatModels = g.accounts.length ? chatModelsOf(g) : [];
+    box.append(el("div", { class: "group" }, head, table, chatModels.length ? chatTable(g, chatModels) : null));
   }
 }
 
 // chatState names the state of a chat row like the state of an account.
 const chatState = (c) => c.invalid ? "invalid" : c.cooldown_until ? "cooldown" : "ready";
 
-// chatTable lists the accounts that served chat completions. Each upstream model has its own cooldown.
-function chatTable(g) {
-  const rows = g.chat.map((c) => el("tr", {},
-    el("td", {}, el("span", { class: "name-cell" }, accountName({ name: c.account, state: chatState(c), cooldown_until: c.cooldown_until }))),
-    el("td", { class: "mono clip", title: c.model }, c.model),
-    el("td", { class: "num" }, nf.format(c.requests)),
-    el("td", { class: "num" + (c.errors > 0 ? " bad" : "") }, nf.format(c.errors)),
-    el("td", { class: "wide-col wrap" }, c.last_error || el("span", { class: "mu" }, "none"))));
-  return el("div", {},
-    el("div", { class: "sh-sub" }, "Chat models, each with its own cooldown"),
-    el("div", { class: "table-wrap" }, el("table", { class: "tbl" },
+// chatTable lists each account with each upstream chat model of g, also the ones with no request yet.
+// Each pair has its own cooldown.
+function chatTable(g, models) {
+  const rows = [];
+  for (const a of g.accounts) for (const model of models) {
+    const c = g.chat.find((r) => r.account === a.name && r.model === model);
+    const st = a.enabled ? (c ? chatState(c) : "ready") : "disabled";
+    rows.push(el("tr", {},
+      el("td", {}, el("span", { class: "name-cell" }, accountName({ name: a.name, state: st, cooldown_until: c && c.cooldown_until }),
+        c ? null : el("span", { class: "mu" }, "no requests yet")), narrowLine(c && c.last_error)),
+      el("td", { class: "mono clip", title: model }, model),
+      el("td", { class: "num" }, nf.format(c ? c.requests : 0)),
+      el("td", { class: "num" + (c && c.errors > 0 ? " bad" : "") }, nf.format(c ? c.errors : 0)),
+      el("td", { class: "num mu", title: c && c.last_used ? new Date(c.last_used).toLocaleString() : "never" }, shortAgo(c && c.last_used)),
+      el("td", { class: "wide-col wrap", title: c && c.last_error_at ? "at " + new Date(c.last_error_at).toLocaleString() : null },
+        (c && c.last_error) || el("span", { class: "mu" }, "none"))));
+  }
+  return el("div", { class: "table-wrap", role: "region", "aria-label": "Chat models of " + g.name, tabindex: 0, "data-fk": "wc:" + g.name },
+    el("table", { class: "tbl" },
+      el("caption", {}, "Chat models: each account and model has its own cooldown"),
       el("thead", {}, el("tr", {},
         el("th", { scope: "col" }, "Account"),
         el("th", { scope: "col" }, "Model"),
-        el("th", { scope: "col", class: "num count" }, "Req"),
-        el("th", { scope: "col", class: "num count" }, "Err"),
+        el("th", { scope: "col", class: "num count short" }, "Req"),
+        el("th", { scope: "col", class: "num count short" }, "Err"),
+        el("th", { scope: "col", class: "num last-used" }, "Last used"),
         el("th", { scope: "col", class: "wide-col last-error" }, "Last error"))),
-      el("tbody", {}, rows))));
+      el("tbody", {}, rows)));
 }
 
 const acctPath = (g, n) => "/api/providers/" + encodeURIComponent(g) + "/accounts/" + encodeURIComponent(n);
 
 async function act(method, path, okMsg, body) {
-  try { await api(method, path, body); if (okMsg) toast(okMsg, "ok"); await load(); }
+  try { await api(method, path, body); if (okMsg) toast(okMsg, "ok"); await load(true); }
   catch (e) { if (e.message !== "unauthorized") toast(e.message, "bad"); }
 }
 const resettable = (a) => a.state === "cooldown" || a.state === "invalid";
@@ -698,14 +841,30 @@ async function testAccount(btn, g, n) {
     const r = await api("POST", acctPath(g, n) + "/test");
     if (r.ok) toast(n + ": OK" + (r.model ? " with " + r.model : "") + " in " + r.latency_ms + " ms", "ok");
     else toast(n + ": " + r.result + ", " + r.error, "bad");
-    await load();
+    await load(true);
   } catch (e) { if (e.message !== "unauthorized") toast(e.message, "bad"); }
   finally { btn.disabled = false; btn.removeAttribute("aria-busy"); }
 }
 
 // Dialogs
 document.querySelectorAll("dialog [data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
-let editing = null;
+let editing = null, dialogReturn = null;
+
+// showDialog opens a dialog. On close the focus goes back to the opener, or, when a refresh rebuilt
+// the opener, to its new copy (same data-fk) or to the section heading.
+function showDialog(id, headingId) {
+  const a = document.activeElement;
+  dialogReturn = { el: a, fk: a && a.dataset && a.dataset.fk, headingId };
+  $(id).showModal();
+}
+document.querySelectorAll("dialog").forEach((d) => d.addEventListener("close", () => {
+  const r = dialogReturn; dialogReturn = null;
+  if (!r) return;
+  if (r.el && r.el.isConnected && r.el !== document.body) r.el.focus();
+  else focusFk(r.fk, r.headingId);
+}));
+// A field under the closed Advanced fold cannot take the focus of form validation, so the fold opens.
+$("account-form").addEventListener("invalid", (e) => { const d = e.target.closest("details"); if (d) d.open = true; }, true);
 
 function openAccount(group, a) {
   editing = { group, name: a ? a.name : null };
@@ -720,7 +879,8 @@ function openAccount(group, a) {
   $("a-enabled").checked = a ? a.enabled : true;
   $("a-plain").checked = a ? a.plain_json : false;
   $("a-err").textContent = "";
-  $("account-dlg").showModal();
+  $("a-adv").open = false;
+  showDialog("account-dlg", "h-accounts");
 }
 $("account-form").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -732,13 +892,13 @@ $("account-form").addEventListener("submit", async (e) => {
   try {
     if (editing.name) await api("PUT", acctPath(editing.group, editing.name), body);
     else await api("POST", "/api/providers/" + encodeURIComponent(editing.group) + "/accounts", body);
-    $("account-dlg").close(); toast("Saved " + body.name, "ok"); await load();
+    $("account-dlg").close(); toast("Saved " + body.name, "ok"); await load(true);
   } catch (err) { $("a-err").textContent = err.message; }
 });
 
 function renderModels() {
   const tb = $("models"); tb.replaceChildren();
-  if (!state.models.length) tb.append(el("tr", {}, el("td", { colspan: 3, class: "mu" }, "No models.")));
+  if (!state.models.length) tb.append(el("tr", {}, el("td", { colspan: 3, class: "mu" }, "No models yet. Use + to add one.")));
   for (const m of state.models) {
     const chain = el("div", { class: "chain" });
     m.targets.forEach((t, i) => { if (i) chain.append(el("span", { class: "arrow", "aria-hidden": "true" }, "→")); chain.append(el("span", { class: "t" }, t.provider + "/" + t.model)); });
@@ -748,80 +908,132 @@ function renderModels() {
       el("td", { class: "act" }, menu("Actions for model " + m.name, [
         { text: "Edit", run: () => openModel(m) },
         { text: "Delete", danger: true, run: () => confirmDelete("model " + m.name, "/api/models/" + encodeURIComponent(m.name)) },
-      ]))));
+      ], "m:" + m.name))));
   }
 }
 
-function targetRow(t) {
-  const sel = el("select", { "aria-label": "Provider group" }, state.providers.map((p) => el("option", { value: p.name }, p.name)));
+// paramsHint is the params placeholder for a chain kind. Only chat requests use params.
+function paramsHint(kind) {
+  if (kind === "speech") return "not used by speech steps";
+  return 'for example {"reasoning_effort":"low"}' + (kind ? "" : ", chat steps only");
+}
+
+// paramsField is the optional params input of a step. The server accepts only a JSON object.
+let fieldSeq = 0;
+function paramsField(params, kind) {
+  const id = "params-" + ++fieldSeq;
+  const input = el("input", { id, class: "mono", "data-params": "", autocomplete: "off", spellcheck: "false", "aria-describedby": id + "-err",
+    value: params ? JSON.stringify(params) : "", placeholder: paramsHint(kind) });
+  input.addEventListener("change", () => readParams(input));
+  input.addEventListener("input", () => { if (input.getAttribute("aria-invalid") === "true") readParams(input); });
+  return el("div", { class: "params" },
+    el("label", { for: id }, "Params (JSON object, optional)", input),
+    el("div", { class: "field-err", id: id + "-err" }));
+}
+
+// readParams returns { ok, params } for a params input; params is undefined when the input is empty.
+// It marks the input invalid, with a message, when the value is not a JSON object.
+function readParams(input) {
+  const raw = input.value.trim();
+  let params;
+  try { params = raw ? JSON.parse(raw) : undefined; } catch (_) { params = null; }
+  const ok = params === undefined || (params !== null && typeof params === "object" && !Array.isArray(params));
+  if (ok) input.removeAttribute("aria-invalid"); else input.setAttribute("aria-invalid", "true");
+  $(input.id + "-err").textContent = ok ? "" : 'Params must be a JSON object, for example {"reasoning_effort":"low"}.';
+  return { ok, params };
+}
+
+function targetRow(t, kind) {
+  const sel = el("select", { "aria-label": "Provider" }, state.providers.map((p) => el("option", { value: p.name }, p.name)));
   if (t) sel.value = t.provider;
   const inp = el("input", { "aria-label": "Upstream model", value: t ? t.model : "", required: true, placeholder: "upstream model" });
-  const params = el("input", { class: "params mono", "aria-label": "Params, a JSON object (optional)", value: t && t.params ? JSON.stringify(t.params) : "",
-    placeholder: 'params (optional), for example {"reasoning_effort":"low"}' });
   const row = el("div", { class: "target-row" }, sel, inp,
-    el("button", { type: "button", class: "small", "aria-label": "Move up", onclick: () => row.previousElementSibling && row.parentNode.insertBefore(row, row.previousElementSibling) }, "↑"),
-    el("button", { type: "button", class: "small", "aria-label": "Move down", onclick: () => row.nextElementSibling && row.parentNode.insertBefore(row.nextElementSibling, row) }, "↓"),
-    el("button", { type: "button", class: "small danger", "aria-label": "Remove target", onclick: () => row.remove() }, "✕"),
-    params);
+    el("button", { type: "button", "aria-label": "Move up", onclick: () => row.previousElementSibling && row.parentNode.insertBefore(row, row.previousElementSibling) }, "↑"),
+    el("button", { type: "button", "aria-label": "Move down", onclick: () => row.nextElementSibling && row.parentNode.insertBefore(row.nextElementSibling, row) }, "↓"),
+    el("button", { type: "button", class: "danger", "aria-label": "Remove step", onclick: () => row.remove() }, "✕"),
+    paramsField(t && t.params, kind));
   return row;
 }
 function openModel(m) {
-  editing = { model: m ? m.name : null };
+  editing = { model: m ? m.name : null, kind: m ? modelKind(m) : undefined };
   $("model-title").textContent = m ? "Edit model" : "Add model";
   $("m-name").value = m ? m.name : "";
   $("m-name").readOnly = !!m;
-  $("m-targets").replaceChildren(...(m ? m.targets : [null]).map(targetRow));
+  $("m-targets").replaceChildren(...(m ? m.targets : [null]).map((t) => targetRow(t, editing.kind)));
   $("m-err").textContent = "";
-  $("model-dlg").showModal();
+  showDialog("model-dlg", "h-models");
 }
 $("add-model").addEventListener("click", () => openModel(null));
-$("m-add").addEventListener("click", () => $("m-targets").append(targetRow(null)));
+$("m-add").addEventListener("click", () => $("m-targets").append(targetRow(null, editing.kind)));
 $("model-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const name = $("m-name").value.trim();
+  let bad = null;
+  const targets = [...$("m-targets").children].map((r) => {
+    const t = { provider: r.querySelector("select").value, model: r.querySelector("input").value.trim() };
+    const p = readParams(r.querySelector("[data-params]"));
+    if (!p.ok) bad = bad || r.querySelector("[data-params]");
+    return p.params ? { ...t, params: p.params } : t;
+  });
+  if (bad) { $("m-err").textContent = "A params field is not a JSON object."; bad.focus(); return; }
   try {
-    const targets = [...$("m-targets").children].map((r) => {
-      const t = { provider: r.querySelector("select").value, model: r.querySelector("input").value.trim() }, raw = r.querySelector(".params").value.trim();
-      if (!raw) return t;
-      let params = null;
-      try { params = JSON.parse(raw); } catch (_) { /* not JSON: reported below */ }
-      if (!params || typeof params !== "object" || Array.isArray(params)) throw new Error("Params of " + t.provider + " / " + t.model + " must be a JSON object.");
-      return { ...t, params };
-    });
     await api("PUT", "/api/models/" + encodeURIComponent(name), { targets });
-    $("model-dlg").close(); toast("Saved model " + name, "ok"); await load();
+    $("model-dlg").close(); toast("Saved model " + name, "ok"); await load(true);
   } catch (err) { $("m-err").textContent = err.message; }
 });
 
 function renderKeys() {
   $("auth-note").textContent = state.client_auth ? (state.keyless_loopback ? "Clients must send a key, except from this computer (keyless_loopback)." : "Clients must send a key.") : "No key needed on loopback while this list is empty.";
   const tb = $("keys"); tb.replaceChildren();
-  if (!state.client_keys.length) tb.append(el("tr", {}, el("td", { colspan: 3, class: "mu" }, "No client keys.")));
+  if (!state.client_keys.length) tb.append(el("tr", {}, el("td", { colspan: 3, class: "mu" }, "No client keys yet. Use + to add one.")));
   for (const k of state.client_keys) tb.append(el("tr", {},
     el("td", {}, k.name), el("td", { class: "mono" }, k.key_masked),
     el("td", { class: "act" }, menu("Actions for client key " + k.name, [
       { text: "Delete", danger: true, run: () => confirmDelete("client key " + k.name, "/api/client-keys/" + encodeURIComponent(k.name)) },
-    ]))));
+    ], "k:" + k.name))));
 }
 $("add-key").addEventListener("click", () => {
   $("k-name").value = ""; $("k-key").value = ""; $("k-err").textContent = "";
   $("k-result").hidden = true; $("k-save").hidden = false; $("k-secret").textContent = "";
-  $("key-dlg").showModal();
+  showDialog("key-dlg", "h-keys");
 });
 $("key-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   try {
     const r = await api("POST", "/api/client-keys", { name: $("k-name").value.trim(), key: $("k-key").value.trim() });
     $("k-key").value = "";
-    if (r.key) { $("k-secret").textContent = r.key; $("k-result").hidden = false; $("k-save").hidden = true; }
-    else $("key-dlg").close();
-    toast("Added client key " + r.name, "ok"); await load();
+    // The generated key is shown once, in the dialog only; the announcement does not hold it.
+    if (r.key) { $("k-secret").textContent = r.key; $("k-result").hidden = false; $("k-save").hidden = true; toast("Client key created", "ok"); $("k-copy").focus(); }
+    else { $("key-dlg").close(); toast("Added client key " + r.name, "ok"); }
+    await load(true);
   } catch (err) { $("k-err").textContent = err.message; }
+});
+$("k-copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("k-secret").textContent); toast("Copied the key", "ok"); }
+  catch (_) { getSelection().selectAllChildren($("k-secret")); toast("Copy failed. The key is selected: press Ctrl+C.", "bad"); }
 });
 $("key-dlg").addEventListener("close", () => { $("k-secret").textContent = ""; });
 
 // Routing
 const ROUTE_KEY = "stt-router-route-model";
+
+// modelKind tells if the chain of a model serves cleanup chat (POST /v1/chat/completions, "chat") or
+// speech to text (POST /v1/audio/transcriptions, "speech"). The config does not store the kind. A model is
+// chat when a step uses an anthropic provider (chat only), has params (only chat reads them), or has a
+// chat row (provider, upstream model), or when the log has a chat request for it. Else it is speech.
+function modelKind(m) {
+  const chat = m.targets.some((t) => {
+    const p = state.providers.find((g) => g.name === t.provider);
+    return t.params || (p && (p.type === "anthropic" || p.chat.some((c) => c.model === t.model)));
+  });
+  return chat || logs.some((l) => l.kind === "chat" && l.model === m.name) ? "chat" : "speech";
+}
+// fitsKind tells if a provider type can serve a chain kind. openai serves both.
+const fitsKind = (p, kind) => p.type === "openai" || (kind === "chat" ? p.type === "anthropic" : p.type !== "anthropic");
+const KIND_LINE = {
+  speech: "Speech to text: POST /v1/audio/transcriptions. Steps are tried top to bottom.",
+  chat: "Cleanup chat: POST /v1/chat/completions. Steps are tried top to bottom.",
+};
 
 function routeModel() {
   const names = state.models.map((m) => m.name);
@@ -830,25 +1042,26 @@ function routeModel() {
   return state.models.find((m) => m.name === v) || null;
 }
 
-function renderRouting(focusFk) {
+function renderRouting(fk) {
   const sel = $("route-model"), names = state.models.map((m) => m.name), m = routeModel();
   if ([...sel.options].map((o) => o.value).join("\n") !== names.join("\n")) sel.replaceChildren(...names.map((n) => el("option", { value: n }, n)));
   sel.value = m ? m.name : "";
   sel.disabled = !m; $("add-step").disabled = !m;
+  $("route-kind").textContent = m ? KIND_LINE[modelKind(m)] : "";
   // A rebuild would end a drag, close a menu, or show the old order during a save.
   const flow = $("routing-flow");
   if ((openMenu && flow.contains(openMenu.trigger)) || dragStep || routeSaving) return;
-  if (!focusFk && flow.contains(document.activeElement)) focusFk = document.activeElement.dataset.fk;
+  const had = flow.contains(document.activeElement);
+  if (!fk && had) fk = document.activeElement.dataset.fk;
   flow.replaceChildren(...buildFlow(m));
-  const f = focusFk && flow.querySelector('[data-fk="' + CSS.escape(focusFk) + '"]');
-  if (f) f.focus();
+  if (fk || had) focusFk(fk, "h-routing");
 }
 $("route-model").addEventListener("change", (e) => { sessionStorage.setItem(ROUTE_KEY, e.target.value); renderRouting(); });
 
 function buildFlow(m) {
-  if (!m) return [el("div", { class: "empty" }, "No models. Add one in Models.")];
-  const groups = new Map(state.providers.map((p) => [p.name, p]));
-  const stepGroups = m.targets.map((t) => stepGroup(groups.get(t.provider), t));
+  if (!m) return [el("div", { class: "empty" }, "No models yet. Use + in Models to add one.")];
+  const groups = new Map(state.providers.map((p) => [p.name, p])), kind = modelKind(m);
+  const stepGroups = m.targets.map((t) => stepGroup(groups.get(t.provider), t, kind));
   const nextIdx = stepGroups.findIndex((g) => g && g.next);
   const anyEnabled = m.targets.some((t) => groups.has(t.provider) && groups.get(t.provider).accounts.some((a) => a.enabled));
   const steps = el("ol", { class: "steps", "aria-label": "Steps for " + m.name + ", tried in order" });
@@ -861,22 +1074,38 @@ function buildFlow(m) {
   });
   steps.addEventListener("drop", (e) => e.preventDefault());
   m.targets.forEach((t, i) => steps.append(stepNode(m, t, i, stepGroups[i], i === nextIdx)));
-  return [
-    steps,
-    el("div", { class: "end" }, icon("stop"), el("span", {}, anyEnabled ? "All unavailable: 429 with Retry-After" : "All unavailable: 503 (no enabled account)")),
-  ];
+  const policy = el("div", { class: "end" }, icon("stop"),
+    el("span", {}, "If every step fails: the client gets " + (anyEnabled ? "429 with Retry-After" : "503 (no enabled account)")));
+  if (nextIdx >= 0) return [steps, policy];
+  // No step has a usable account now: say so, with the soonest cooldown end.
+  const ends = stepGroups.flatMap((g) => g ? g.accounts : []).filter((a) => a.state !== "disabled" && a.cooldown_until).map((a) => Date.parse(a.cooldown_until));
+  const live = !anyEnabled ? "All steps unavailable: no enabled account"
+    : ends.length ? "All steps unavailable, retry in " + dur((Math.min(...ends) - (Date.now() + skew)) / 1000)
+    : "All steps unavailable now";
+  return [steps, el("div", { class: "end alarm" }, icon("stop"), el("span", {}, live)), policy];
 }
 
-// stepGroup is the provider group as one step shows it. A model that served chat completions has its own
-// cooldown for each account, so the step shows those states and the account that the router picks next for it.
-function stepGroup(p, t) {
-  const rows = p ? p.chat.filter((c) => c.model === t.model) : [];
-  if (!rows.length) return p;
+// stepGroup is the provider as one step shows it. A speech step shows the account states. A chat step
+// shows the state of each account for its upstream model, which has its own cooldown; an account with no
+// chat row for that model was never tried for it, so it is ready ("untried"), whatever its speech state.
+function stepGroup(p, t, kind) {
+  if (!p || kind !== "chat") return p;
+  const rows = p.chat.filter((c) => c.model === t.model);
   const accounts = p.accounts.map((a) => {
     const c = rows.find((r) => r.account === a.name);
-    return { ...a, state: a.enabled ? (c ? chatState(c) : "ready") : "disabled", cooldown_until: c && c.cooldown_until };
+    return { ...a, state: a.enabled ? (c ? chatState(c) : "ready") : "disabled", cooldown_until: c && c.cooldown_until, untried: !c };
   });
-  return { ...p, accounts, next: p.chat_next[t.model] || "" };
+  // chat_next has only the models with chat rows. With none, all states of the model are new, so the
+  // router takes the first enabled account.
+  const next = rows.length ? p.chat_next[t.model] || "" : (p.accounts.find((a) => a.enabled) || { name: "" }).name;
+  return { ...p, accounts, next };
+}
+
+// paramsChip shows the params of a step as key=value pairs; the title has the full JSON.
+function paramsChip(params) {
+  if (!params) return null;
+  const text = Object.entries(params).map(([k, v]) => k + "=" + (typeof v === "string" ? v : JSON.stringify(v))).join(" ");
+  return el("span", { class: "chip", title: "Params: " + JSON.stringify(params) }, el("span", { class: "sr-only" }, "params "), text);
 }
 
 function deadReason(p) {
@@ -918,7 +1147,7 @@ function stepNode(m, t, i, p, isNext) {
   li.append(
     el("div", { class: "step-line" }, handle,
       el("span", { class: "n", "aria-hidden": "true" }, i + 1),
-      el("span", { class: "t", title: t.provider + " · " + t.model }, el("b", {}, t.provider), " ", el("span", { class: "mu" }, t.model)),
+      el("span", { class: "t", title: t.provider + " · " + t.model }, el("b", {}, t.provider), el("span", { class: "mu um" }, t.model), paramsChip(t.params)),
       badge,
       menu("Step " + (i + 1) + " actions", [
         { text: "Move up", disabled: i === 0, run: () => moveStep(m, i, i - 1, "m") },
@@ -932,7 +1161,7 @@ function stepNode(m, t, i, p, isNext) {
 
 function routeAccount(i, g, a, isPick) {
   const trigger = el("button", { type: "button", class: "acc-btn" + (isPick ? " pick" : "") },
-    accountName(a), isPick ? el("span", { class: "sr-only" }, "next") : null);
+    accountName(a), a.untried ? el("span", { class: "mu" }, "untried") : null, isPick ? el("span", { class: "sr-only" }, "next") : null);
   return menu("Actions for " + a.name, accountMenuItems(g, a, false), "s" + i + "-a-" + a.name, { trigger });
 }
 
@@ -950,11 +1179,11 @@ function removeStep(m, i) {
 }
 
 // saveTargets shows the new order at once and restores the old one if the save fails.
-async function saveTargets(m, targets, okMsg, focusFk) {
+async function saveTargets(m, targets, okMsg, fk) {
   const old = m.targets, flow = $("routing-flow");
   const oldFk = flow.contains(document.activeElement) ? document.activeElement.dataset.fk : null;
   m.targets = targets;
-  renderRouting(focusFk);
+  renderRouting(fk);
   routeSaving = true;
   try {
     await api("PUT", "/api/models/" + encodeURIComponent(m.name), { targets });
@@ -972,21 +1201,28 @@ async function saveTargets(m, targets, okMsg, focusFk) {
 $("add-step").addEventListener("click", () => {
   const m = routeModel();
   if (!m) return;
+  const kind = modelKind(m), fit = state.providers.filter((p) => fitsKind(p, kind));
   $("step-title").textContent = "Add step to " + m.name;
-  $("s-provider").replaceChildren(...state.providers.map((p) => el("option", { value: p.name }, p.name + " (" + p.type + ")")));
-  $("s-model").value = ""; $("s-err").textContent = "";
-  $("step-dlg").showModal();
+  $("s-provider").replaceChildren(...fit.map((p) => el("option", { value: p.name }, p.name + " (" + p.type + ")")));
+  $("s-params").replaceChildren(paramsField(null, kind));
+  $("s-model").value = "";
+  $("s-err").textContent = fit.length ? "" : "No provider can serve a " + (kind === "chat" ? "cleanup chat" : "speech") + " chain.";
+  showDialog("step-dlg", "h-routing");
 });
 $("step-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const m = routeModel(), targets = [...m.targets, { provider: $("s-provider").value, model: $("s-model").value.trim() }];
+  const input = $("s-params").querySelector("[data-params]"), p = readParams(input);
+  if (!p.ok) { input.focus(); return; }
+  const m = routeModel(), t = { provider: $("s-provider").value, model: $("s-model").value.trim() };
+  const targets = [...m.targets, p.params ? { ...t, params: p.params } : t];
   try {
     await api("PUT", "/api/models/" + encodeURIComponent(m.name), { targets });
-    $("step-dlg").close(); toast("Added step " + targets.length + " to " + m.name, "ok"); await load();
+    $("step-dlg").close(); toast("Added step " + targets.length + " to " + m.name, "ok"); await load(true);
   } catch (err) { $("s-err").textContent = err.message; }
 });
 
 // Log
+const openErrors = new Set(); // times of the log entries whose error text is expanded
 function renderLog() {
   const q = $("log-filter").value.trim().toLowerCase(), st = $("log-status").value;
   const rows = [];
@@ -995,19 +1231,28 @@ function renderLog() {
     if (st === "ok" && l.status !== 200) continue;
     if (st === "err" && l.status === 200) continue;
     if (q && ![l.client_key, l.kind, l.model, l.provider, l.account, l.upstream_model, l.error, String(l.status)].join(" ").toLowerCase().includes(q)) continue;
+    // An error shows 2 lines; a click or Enter shows all of it.
+    const err = l.error ? el("button", { type: "button", class: "err-text", "aria-expanded": String(openErrors.has(l.time)), title: l.error, "data-fk": "l:" + l.time,
+      onclick: (e) => {
+        const open = !openErrors.delete(l.time);
+        if (open) openErrors.add(l.time);
+        e.currentTarget.setAttribute("aria-expanded", String(open));
+      } }, l.error) : "";
     rows.push(el("tr", {},
       el("td", { title: l.time }, time(l.time)),
-      el("td", {}, l.client_key || el("span", { class: "mu" }, "none")),
-      el("td", { class: "mono" }, l.model || "", l.kind ? [" ", el("span", { class: "tag" }, l.kind)] : null), el("td", {}, l.provider || ""), el("td", {}, l.account || ""),
-      el("td", { class: "mono" }, l.upstream_model || ""),
-      el("td", { class: "num" }, l.audio_seconds ? dur(l.audio_seconds) : ""),
-      el("td", { class: "num" }, bytes(l.upload_bytes || 0)),
-      el("td", { class: "num" }, nf.format(l.latency_ms) + " ms"),
-      el("td", { class: "num" }, l.attempts),
+      el("td", { class: "wide-col" }, l.client_key || el("span", { class: "mu" }, "none")),
+      el("td", { class: "mono" }, l.model || "", l.kind ? [" ", el("span", { class: "tag" }, l.kind)] : null),
+      el("td", { class: "wide-col" }, l.provider || ""), el("td", { class: "wide-col" }, l.account || ""),
+      el("td", { class: "wide-col mono" }, l.upstream_model || ""),
+      el("td", { class: "wide-col num" }, l.audio_seconds ? dur(l.audio_seconds) : ""),
+      el("td", { class: "wide-col num" }, bytes(l.upload_bytes || 0)),
+      el("td", { class: "wide-col num" }, nf.format(l.latency_ms) + " ms"),
+      el("td", { class: "wide-col num" }, l.attempts),
       el("td", { class: l.status === 200 ? "st-ok" : "st-err" }, l.status),
-      el("td", { class: "clip", title: l.error || null }, l.error || "")));
+      el("td", { class: "wrap" }, err)));
   }
-  $("log").replaceChildren(...(rows.length ? rows : [el("tr", {}, el("td", { colspan: 12, class: "mu" }, "No requests match."))]));
+  const empty = logs.length ? "No requests match the filter." : "No requests yet. Requests to POST /v1/audio/transcriptions and POST /v1/chat/completions show here.";
+  $("log").replaceChildren(...(rows.length ? rows : [el("tr", {}, el("td", { colspan: 12, class: "mu wrap" }, empty))]));
   $("log-count").textContent = rows.length + " of " + logs.length;
 }
 $("log-filter").addEventListener("input", renderLog);

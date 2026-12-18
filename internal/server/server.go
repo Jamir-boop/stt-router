@@ -271,7 +271,7 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = enc.Encode(v)
 }
 
-// MaskKey shows only the first and last 4 characters of a key.
+// MaskKey shows only the last 4 characters of a key, and none of a key shorter than 12.
 // "env:NAME" references are not secret and are shown as they are.
 func MaskKey(k string) string {
 	if strings.HasPrefix(k, "env:") {
@@ -280,7 +280,7 @@ func MaskKey(k string) string {
 	if len(k) < 12 {
 		return "****"
 	}
-	return k[:4] + "..." + k[len(k)-4:]
+	return "..." + k[len(k)-4:]
 }
 
 // RandomKey returns a new random key with a prefix.

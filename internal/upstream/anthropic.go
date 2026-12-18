@@ -185,6 +185,11 @@ func ChatFromAnthropic(body []byte, now time.Time) ([]byte, error) {
 			text.WriteString(c.Text)
 		}
 	}
+	// An answer with no text (max_tokens spent on thinking) would make a cleanup client replace
+	// the transcript with nothing, so it is an error and the next account or step gets the request.
+	if strings.TrimSpace(text.String()) == "" {
+		return nil, fmt.Errorf("upstream returned no text (stop_reason %q)", r.StopReason)
+	}
 	choice := chatChoice{FinishReason: "stop"}
 	choice.Message.Role, choice.Message.Content = "assistant", text.String()
 	if r.StopReason == "max_tokens" {
