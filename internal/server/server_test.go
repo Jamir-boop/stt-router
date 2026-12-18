@@ -1263,6 +1263,33 @@ func TestNetworkErrorRotates(t *testing.T) {
 	}
 }
 
+func TestModelKind(t *testing.T) {
+	providers := map[string]*config.Provider{
+		"groq":   {Type: config.TypeOpenAI},
+		"claude": {Type: config.TypeAnthropic},
+	}
+	speech := []config.Target{{Provider: "groq", Model: "whisper"}}
+	chatLog := []LogEntry{{Kind: "chat", Model: "cleanup"}, {Model: "auto"}}
+	for _, c := range []struct {
+		name, model string
+		targets     []config.Target
+		served      map[string]bool
+		log         []LogEntry
+		want        string
+	}{
+		{"openai only", "auto", speech, nil, chatLog, "speech"},
+		{"anthropic step", "x", append(speech, config.Target{Provider: "claude", Model: "haiku"}), nil, nil, "chat"},
+		{"params", "x", []config.Target{{Provider: "groq", Model: "llama", Params: json.RawMessage(`{"a":1}`)}}, nil, nil, "chat"},
+		{"served chat", "x", []config.Target{{Provider: "groq", Model: "llama"}}, map[string]bool{"groq/llama": true}, nil, "chat"},
+		{"chat log entry", "cleanup", []config.Target{{Provider: "groq", Model: "llama"}}, nil, chatLog, "chat"},
+		{"unknown provider", "x", []config.Target{{Provider: "gone", Model: "m"}}, nil, nil, "speech"},
+	} {
+		if got := modelKind(providers, c.model, c.targets, c.served, c.log); got != c.want {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
 func TestMaskKey(t *testing.T) {
 	for in, want := range map[string]string{
 		"gsk_abcdefghijklmnop": "...mnop", "abcdefghijkl": "...ijkl", "abcdefghijk": "****", "short": "****", "env:GROQ_KEY": "env:GROQ_KEY",

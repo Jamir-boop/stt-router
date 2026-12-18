@@ -154,6 +154,7 @@ func (s *Server) apiStatus(w http.ResponseWriter, r *http.Request) error {
 			inConfig[chatGroup(t.Provider, t.Model)] = true
 		}
 	}
+	chatServed := map[string]bool{} // the chat groups that served chat completions
 	providers := make([]providerView, 0, len(cfg.Providers))
 	for _, name := range sortedNames(cfg.Providers) {
 		p := cfg.Providers[name]
@@ -189,6 +190,7 @@ func (s *Server) apiStatus(w http.ResponseWriter, r *http.Request) error {
 				}
 				pv.Chat = append(pv.Chat, c)
 				chatModels[model] = true
+				chatServed[chatGroup(name, model)] = true
 			}
 		}
 		for model := range chatModels {
@@ -205,11 +207,14 @@ func (s *Server) apiStatus(w http.ResponseWriter, r *http.Request) error {
 
 	type model struct {
 		Name    string          `json:"name"`
+		Kind    string          `json:"kind"` // "chat" or "speech", see modelKind
 		Targets []config.Target `json:"targets"`
 	}
+	entries := s.logTail()
 	models := []model{}
 	for _, name := range sortedNames(cfg.Models) {
-		models = append(models, model{name, cfg.Models[name]})
+		targets := cfg.Models[name]
+		models = append(models, model{name, modelKind(cfg.Providers, name, targets, chatServed, entries), targets})
 	}
 	type key struct {
 		Name      string `json:"name"`
@@ -233,6 +238,25 @@ func (s *Server) apiStatus(w http.ResponseWriter, r *http.Request) error {
 		"max_upload_mb":    cfg.MaxUploadMB,
 	})
 	return nil
+}
+
+// modelKind tells if the chain of a model serves chat completions ("chat") or transcriptions ("speech").
+// The config does not store the kind. A model is chat when a step uses an anthropic provider (chat only),
+// has params (only chat reads them), or served chat (chatServed holds the chat groups "provider/model"
+// with requests), or when the log has a chat request for it.
+// shortcut: a param-less openai-only chat chain with no traffic shows as speech; add a config key when that case occurs.
+func modelKind(providers map[string]*config.Provider, name string, targets []config.Target, chatServed map[string]bool, log []LogEntry) string {
+	for _, t := range targets {
+		if p := providers[t.Provider]; len(t.Params) > 0 || (p != nil && p.Type == config.TypeAnthropic) || chatServed[chatGroup(t.Provider, t.Model)] {
+			return "chat"
+		}
+	}
+	for _, e := range log {
+		if e.Kind == "chat" && e.Model == name {
+			return "chat"
+		}
+	}
+	return "speech"
 }
 
 func sortedNames[V any](m map[string]V) []string {
