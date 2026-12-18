@@ -19,8 +19,8 @@ const maxChatBody = 1 << 20
 const chatAttemptTimeout = 15 * time.Second
 
 // handleChat serves POST /v1/chat/completions, which clients use to clean up a transcript. It
-// routes like handleTranscribe, over the openai-type targets of the model. Each upstream model has
-// its own account state (see chatGroup). It does not stream.
+// routes like handleTranscribe, over the openai-type and anthropic-type targets of the model. Each
+// upstream model has its own account state (see chatGroup). It does not stream.
 func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 	start := s.now()
 	cfg := s.cfg.Load()
@@ -72,15 +72,15 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 		fail(http.StatusBadRequest, "invalid_request_error", "invalid_request", "stream is not supported")
 		return
 	}
-	var targets []config.Target // only openai-type providers have chat completions
+	var targets []config.Target // only openai-type and anthropic-type providers have chat completions
 	for _, t := range chain {
-		if cfg.Providers[t.Provider].Type == config.TypeOpenAI {
+		if typ := cfg.Providers[t.Provider].Type; typ == config.TypeOpenAI || typ == config.TypeAnthropic {
 			targets = append(targets, t)
 		}
 	}
 	if len(targets) == 0 {
 		fail(http.StatusBadRequest, "invalid_request_error", "invalid_request",
-			fmt.Sprintf("model %q has no openai-type target, so it cannot serve chat completions", model))
+			fmt.Sprintf("model %q has no openai-type or anthropic-type target, so it cannot serve chat completions", model))
 		return
 	}
 
@@ -89,7 +89,17 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 	lastErr := ""
 	for _, t := range targets {
 		p := cfg.Providers[t.Provider]
-		upstreamBody, err := upstream.ChatBody(body, t.Model, t.Params)
+		build := upstream.ChatBody
+		if p.Type == config.TypeAnthropic {
+			build = upstream.AnthropicBody
+		}
+		upstreamBody, err := build(body, t.Model, t.Params)
+		var re *upstream.RequestError
+		if errors.As(err, &re) {
+			// This target cannot take the request, but another provider may.
+			refused = &result{class: upstream.ClientError, status: http.StatusBadRequest, msg: re.Msg}
+			continue
+		}
 		if err != nil {
 			fail(http.StatusInternalServerError, "server_error", "invalid_params", fmt.Sprintf("%s/%s: %v", t.Provider, t.Model, err))
 			return
@@ -137,16 +147,35 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 	s.failExhausted(w, fail, &sk, model, "", lastErr)
 }
 
-// chatAttempt sends one chat completion to one account.
+// chatAttempt sends one chat completion to one account. The result of an anthropic-type account
+// is translated to an OpenAI chat.completion body.
 func (s *Server) chatAttempt(ctx context.Context, provider string, p *config.Provider, acc *config.Account, body []byte) result {
 	actx, cancel := context.WithTimeout(ctx, chatAttemptTimeout)
 	defer cancel()
 	apiKey := config.Resolve(acc.APIKey)
-	hreq, err := upstream.NewChatRequest(actx, p.BaseURL, apiKey, "stt-router/"+s.opts.Version, body)
+	userAgent := "stt-router/" + s.opts.Version
+	var hreq *http.Request
+	var err error
+	if p.Type == config.TypeAnthropic {
+		hreq, err = upstream.NewAnthropicRequest(actx, p.BaseURL+"/v1/messages", apiKey, userAgent, body)
+	} else {
+		hreq, err = upstream.NewChatRequest(actx, p.BaseURL, apiKey, userAgent, body)
+	}
 	if err != nil {
 		return result{class: upstream.ServerError, msg: err.Error()}
 	}
 	res := s.send(ctx, provider, p, apiKey, hreq)
+	if p.Type == config.TypeAnthropic && res.class == upstream.OK && !res.canceled {
+		out, err := upstream.ChatFromAnthropic(res.body, s.now())
+		switch {
+		case errors.Is(err, upstream.ErrRefused):
+			// Like a 4xx: the other accounts of this target would refuse too, the next target may answer.
+			return result{class: upstream.ClientError, status: http.StatusBadRequest, msg: err.Error()}
+		case err != nil:
+			return result{class: upstream.ServerError, msg: err.Error()}
+		}
+		return result{class: upstream.OK, body: out, contentType: "application/json"}
+	}
 	// A 200 that is not JSON (a proxy page, a cut body) would break the client, so another account gets the request.
 	if res.class == upstream.OK && !res.canceled && !json.Valid(res.body) {
 		return result{class: upstream.ServerError, msg: "upstream returned invalid JSON"}

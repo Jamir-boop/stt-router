@@ -22,6 +22,7 @@ const (
 	TypeOpenAI      = "openai"
 	TypeElevenLabs  = "elevenlabs"
 	TypeAzureSpeech = "azure-speech"
+	TypeAnthropic   = "anthropic" // chat completions only, through the Anthropic Messages API
 )
 
 // Values of a provider group's "convert" option (azure-speech only).
@@ -39,6 +40,7 @@ const (
 	DefaultQuotaCooldown  = time.Hour
 	DefaultRequestLogSize = 500
 	DefaultElevenLabsURL  = "https://api.elevenlabs.io"
+	DefaultAnthropicURL   = "https://api.anthropic.com"
 )
 
 // Config is the whole config file.
@@ -100,8 +102,8 @@ func (a *Account) UnmarshalJSON(b []byte) error {
 type Target struct {
 	Provider string `json:"provider"`
 	Model    string `json:"model"`
-	// Params is a JSON object for chat completions (openai type only). Its keys are merged over
-	// the client request; a key with the value null is deleted from it.
+	// Params is a JSON object for chat completions (openai and anthropic types only). Its keys are
+	// merged over the upstream request body; a key with the value null is deleted from it.
 	Params json.RawMessage `json:"params,omitempty"`
 }
 
@@ -180,8 +182,13 @@ func (c *Config) ApplyDefaults() {
 		if p == nil {
 			continue
 		}
-		if p.Type == TypeElevenLabs && p.BaseURL == "" {
-			p.BaseURL = DefaultElevenLabsURL
+		if p.BaseURL == "" {
+			switch p.Type {
+			case TypeElevenLabs:
+				p.BaseURL = DefaultElevenLabsURL
+			case TypeAnthropic:
+				p.BaseURL = DefaultAnthropicURL
+			}
 		}
 		p.BaseURL = strings.TrimRight(p.BaseURL, "/")
 		if p.Accounts == nil {
@@ -265,8 +272,8 @@ func (c *Config) Validate() error {
 			add("%s: is null", where)
 			continue
 		}
-		if p.Type != TypeOpenAI && p.Type != TypeElevenLabs && p.Type != TypeAzureSpeech {
-			add("%s.type %q: must be %q, %q or %q", where, p.Type, TypeOpenAI, TypeElevenLabs, TypeAzureSpeech)
+		if p.Type != TypeOpenAI && p.Type != TypeElevenLabs && p.Type != TypeAzureSpeech && p.Type != TypeAnthropic {
+			add("%s.type %q: must be %q, %q, %q or %q", where, p.Type, TypeOpenAI, TypeElevenLabs, TypeAzureSpeech, TypeAnthropic)
 		}
 		switch {
 		case p.Convert == "":
@@ -329,8 +336,8 @@ func (c *Config) Validate() error {
 			if json.Unmarshal(t.Params, &params) != nil || params == nil {
 				add("%s[%d].params: must be a JSON object", where, i)
 			}
-			if p != nil && p.Type != TypeOpenAI {
-				add("%s[%d].params: is valid only for providers of type %q", where, i, TypeOpenAI)
+			if p != nil && p.Type != TypeOpenAI && p.Type != TypeAnthropic {
+				add("%s[%d].params: is valid only for providers of type %q or %q", where, i, TypeOpenAI, TypeAnthropic)
 			}
 		}
 	}

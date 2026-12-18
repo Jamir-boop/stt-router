@@ -9,7 +9,7 @@ You run one small binary on your machine. Your apps send OpenAI-style transcript
 - One static Go binary, standard library only. Linux first; it also builds for macOS and Windows.
 - OpenAI-compatible `POST /v1/audio/transcriptions`, so OpenAI SDKs and tools work without changes.
 - A Realtime transcription WebSocket at `GET /v1/realtime` for live audio, with a simple energy VAD. Each turn is one normal batch request.
-- OpenAI-compatible `POST /v1/chat/completions` for transcript cleanup with an LLM. It has the same fallback chains, account rotation, and cooldowns, and each upstream model has its own cooldown.
+- OpenAI-compatible `POST /v1/chat/completions` for transcript cleanup with an LLM. It has the same fallback chains, account rotation, and cooldowns, and each upstream model has its own cooldown. OpenAI-compatible providers and Anthropic Claude (Messages API) can serve it.
 - All five response formats (`json`, `text`, `verbose_json`, `srt`, `vtt`) for every provider. The router makes the subtitles itself, so `srt` and `vtt` also work with Groq and ElevenLabs.
 - ElevenLabs Scribe mapped to the OpenAI shapes, with word timestamps, speakers, and segments.
 - Microsoft MAI-Transcribe-2.5 through the Azure Speech fast transcription API, mapped the same way.
@@ -289,7 +289,7 @@ Azure errors (`{"error": {"code": "...", "message": "..."}}`) follow the normal 
 
 `POST /v1/chat/completions` sends a chat request to an LLM, for example to clean up a transcript. A client needs only a base URL and a model name. The route uses the same client keys, accounts, cooldowns, request log, and totals as transcription.
 
-In this example config, the model `cleanup` tries two TokenRouter models, then Groq:
+In this example config, the model `cleanup` tries two TokenRouter models, then Groq, then Anthropic Claude:
 
 ```json
 "providers": {
@@ -303,7 +303,8 @@ In this example config, the model `cleanup` tries two TokenRouter models, then G
   "cleanup": [
     { "provider": "tokenrouter", "model": "deepseek/deepseek-v4.1-flash-1017-free", "params": { "thinking": { "type": "disabled" } } },
     { "provider": "tokenrouter", "model": "z-ai/glm-5.3-flash-free", "params": { "reasoning_effort": "low" } },
-    { "provider": "groq", "model": "openai/gpt-oss-120b", "params": { "reasoning_effort": "low" } }
+    { "provider": "groq", "model": "openai/gpt-oss-120b", "params": { "reasoning_effort": "low" } },
+    { "provider": "anthropic", "model": "claude-opus-5-5", "params": { "output_config": { "effort": "low" } } }
   ]
 }
 ```
@@ -318,15 +319,35 @@ curl http://127.0.0.1:8330/v1/chat/completions \
 
 Rules:
 
-- Only `openai` type providers serve chat. The router skips the other targets of the model. A model with no `openai` target answers 400.
+- Only `openai` and `anthropic` type providers serve chat. The router skips the other targets of the model. A model with no `openai` or `anthropic` target answers 400.
 - The body is a JSON object of at most 1 MB (else 413) with a string `model` (else 400). `"stream": true` answers 400, because the router does not stream.
-- For each target, the router sets `model` to the target `model`. Then it merges the target `params` over the request, key by key. A key with the value `null` in `params` deletes that key from the request. `params` is valid only for `openai` targets. The dashboard Models editor shows `params` as JSON for each target.
+- For each target, the router sets `model` to the target `model`. Then it merges the target `params` over the request, key by key. A key with the value `null` in `params` deletes that key from the request. `params` is valid only for `openai` and `anthropic` targets. The dashboard Models editor shows `params` as JSON for each target.
 - The router sends the request to `{base_url}/chat/completions` with the account key as a Bearer token. A 200 response goes back to the client as it is. A 200 that is not JSON counts as a server error.
 - One attempt has a fixed timeout of 15 seconds. A timeout, a network error, 5xx, 408, 429, or 402 puts the account in cooldown and goes to the next account, then to the next target. 429 without `Retry-After` uses the normal backoff (30 s, doubling). 401 and 403 mark the account invalid for that model.
 - Another 4xx means the provider refuses this request, for example a parameter that it does not know. The router does not try other accounts of the same target, but it goes to the next target, because another provider can accept the request. When no target accepts it, the last upstream 4xx goes back to the client. When every account is cooling down or busy, the answer is 429 with `Retry-After`. With no enabled account, it is 503.
 - Each upstream model has its own state for each account: cooldown, counters, and rotation. Groq limits requests per model, so a 429 for `groq-1` and `openai/gpt-oss-20b` does not stop `groq-1` for other models or for transcription. `max_concurrent` counts the requests in flight for one account and one model. The state is in the state file, and Reset and a new key clear it too.
 - The dashboard lists these states under the accounts of each group, and in the Routing view for a model that served chat requests.
 - The request log marks these requests with `kind` `chat`. The log and the totals never hold the messages.
+
+### Anthropic (Claude)
+
+An `anthropic` provider group sends chat requests to the Anthropic Messages API. It serves chat only: the transcription routes skip its targets, and a model with only `anthropic` targets answers 400 to a transcription.
+
+```json
+"anthropic": {
+  "type": "anthropic",
+  "accounts": [{ "name": "anthropic-1", "api_key": "env:ANTHROPIC_API_KEY" }]
+}
+```
+
+- `base_url` is optional. The default is `https://api.anthropic.com`. The router sends `POST {base_url}/v1/messages` with the account key in `x-api-key` and the header `anthropic-version: 2026-10-21`.
+- The router translates the OpenAI request. It joins all `system` and `developer` messages with a blank line into the Anthropic `system` field. It keeps `user` and `assistant` messages in order. A message content can be a string or a list of `text` parts (joined with a blank line); other part types, such as images, and other roles, such as `tool`, make this target refuse the request (400), so the router goes to the next target.
+- `max_tokens` comes from `max_completion_tokens` or `max_tokens`, else it is 16000. `stop` becomes `stop_sequences`. The router drops all other client keys. This includes `temperature`, `top_p`, and `top_k`, because the API answers 400 to them.
+- The target `params` merge over the translated body. `claude-opus-5-5` always thinks; `"params": {"output_config": {"effort": "low"}}` makes it cheaper and faster (its default effort is medium). For a cheaper model, set the target `model` to `claude-sonnet-5-5` or `claude-haiku-5-5`.
+- The router translates the response to an OpenAI `chat.completion`. It joins the text blocks and ignores the other blocks, for example thinking. `stop_reason` `max_tokens` becomes `finish_reason` `length`; all others become `stop`.
+- A response with `stop_reason` `refusal` is not a success. The router goes to the next target, as for another 4xx, and the account gets no cooldown. When no target accepts the request, the client gets 400 with a message that the model refused it.
+- 529 (overloaded) is a 5xx, and 402 (billing) is a quota error. See "Routing and cooldowns".
+- The dashboard Test button sends `GET {base_url}/v1/models?limit=1` for an `anthropic` account. It uses no tokens.
 
 ## Configuration
 
@@ -362,8 +383,8 @@ Provider group:
 
 | Key | Description |
 | --- | --- |
-| `type` | `openai`, `elevenlabs`, or `azure-speech`. |
-| `base_url` | For `openai`, the URL before `/audio/transcriptions` and `/chat/completions`, for example `https://api.groq.com/openai/v1` or `https://api.openai.com/v1`. For `elevenlabs`, `https://api.elevenlabs.io` (the default). For `azure-speech`, the resource endpoint, for example `https://your-resource.cognitiveservices.azure.com`. |
+| `type` | `openai`, `elevenlabs`, `azure-speech`, or `anthropic` (chat only). |
+| `base_url` | For `openai`, the URL before `/audio/transcriptions` and `/chat/completions`, for example `https://api.groq.com/openai/v1` or `https://api.openai.com/v1`. For `elevenlabs`, `https://api.elevenlabs.io` (the default). For `azure-speech`, the resource endpoint, for example `https://your-resource.cognitiveservices.azure.com`. For `anthropic`, `https://api.anthropic.com` (the default). |
 | `convert` | `azure-speech` only. `"off"` (the default) or `"ffmpeg"`. See "Audio formats and `convert`". |
 | `accounts` | List of accounts. |
 
@@ -379,7 +400,7 @@ Account:
 | `max_file_mb` | `0` (no limit) | Skip this account for bigger uploads. Use `25` for the Groq free tier. The smallest value in the first target of a model also sets where long WAV uploads are split. |
 | `plain_json` | `false` | The upstream supports only `json` and `text`. |
 
-Target: `{"provider": "<group name>", "model": "<upstream model>"}`, with an optional `"params": {...}`. `params` is a JSON object for chat completions. It is valid only for `openai` providers. See "Chat completions".
+Target: `{"provider": "<group name>", "model": "<upstream model>"}`, with an optional `"params": {...}`. `params` is a JSON object for chat completions. It is valid only for `openai` and `anthropic` providers. See "Chat completions".
 
 The router validates the config at start and lists every problem it finds. Unknown keys are errors, so a typo does not go unnoticed.
 
@@ -423,7 +444,7 @@ The account menu has Enable or Disable, Reset cooldown, Test, and Edit. Accounts
 
 The preview assumes a small upload with no timestamp format. It ignores `max_file_mb` and `plain_json`. It shows busy accounts as they were at the last refresh.
 
-The "Test" button sends a 0.5 second silent WAV to one account, also when the account is in cooldown. A success clears the cooldown; a failure applies the rules above.
+The "Test" button sends a 0.5 second silent WAV to one account, also when the account is in cooldown. A success clears the cooldown; a failure applies the rules above. For an `anthropic` account it lists one model instead, and the result does not change the cooldowns of its chat models (use Reset for those).
 
 ## Management API
 
@@ -437,7 +458,7 @@ The dashboard uses these endpoints. They need `Authorization: Bearer <management
 | `PUT /api/providers/{group}/accounts/{name}` | Change an account. Omitted fields keep their values; an empty `api_key` keeps the key. |
 | `DELETE /api/providers/{group}/accounts/{name}` | Delete an account. |
 | `POST /api/providers/{group}/accounts/{name}/reset` | Clear the cooldown and the invalid mark, also of the chat states of the account. |
-| `POST /api/providers/{group}/accounts/{name}/test` | Send the test WAV. Optional body `{"model": "..."}`. |
+| `POST /api/providers/{group}/accounts/{name}/test` | Send the test WAV (an `anthropic` account: `GET /v1/models?limit=1`). Optional body `{"model": "..."}`. |
 | `PUT /api/models/{name}` | Create or replace a model: `{"targets": [...]}`. |
 | `DELETE /api/models/{name}` | Delete a model. |
 | `POST /api/client-keys` | Add a client key: `{"name": "...", "key": "..."}`. Without `key`, the router generates one and returns it once. |

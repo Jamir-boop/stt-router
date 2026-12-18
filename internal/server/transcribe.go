@@ -99,9 +99,20 @@ func (s *Server) handleTranscribe(w http.ResponseWriter, r *http.Request) {
 	entry.Model = form.model
 	entry.UploadBytes = form.file.Size()
 
-	targets, ok := cfg.Models[form.model]
+	chain, ok := cfg.Models[form.model]
 	if !ok {
 		fail(http.StatusNotFound, "invalid_request_error", "model_not_found", fmt.Sprintf("model %q is not served by this router", form.model))
+		return
+	}
+	var targets []config.Target // anthropic-type providers serve chat completions only
+	for _, t := range chain {
+		if cfg.Providers[t.Provider].Type != config.TypeAnthropic {
+			targets = append(targets, t)
+		}
+	}
+	if len(targets) == 0 {
+		fail(http.StatusBadRequest, "invalid_request_error", "invalid_request",
+			fmt.Sprintf("model %q has only anthropic-type targets, so it cannot serve transcriptions", form.model))
 		return
 	}
 

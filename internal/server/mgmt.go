@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
@@ -387,7 +388,8 @@ func (s *Server) apiResetAccount(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// apiTestAccount sends a short synthetic WAV to one account, even if it is cooling down.
+// apiTestAccount sends a short synthetic WAV to one account, even if it is cooling down. An
+// anthropic-type account serves chat only, so it gets a request for one model from the model list.
 func (s *Server) apiTestAccount(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
 		Model string `json:"model"`
@@ -404,19 +406,24 @@ func (s *Server) apiTestAccount(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	acc := p.Accounts[i]
-	if in.Model == "" {
-		in.Model = defaultModelFor(cfg, group)
-	}
-	if in.Model == "" {
-		return badRequest("no model routes to %q; give a model in the request body", group)
-	}
-	wav := silentWAV(16000, 500*time.Millisecond)
-	req := upstream.Request{File: upstream.File{
-		Name: "test.wav", ContentType: "audio/wav", Size: int64(len(wav)),
-		Open: func() io.Reader { return bytes.NewReader(wav) },
-	}}
 	start := s.now()
-	res := s.attempt(r.Context(), cfg, group, p, acc, in.Model, &req)
+	var res result
+	if p.Type == config.TypeAnthropic {
+		res = s.testAnthropic(r.Context(), group, p, acc)
+	} else {
+		if in.Model == "" {
+			in.Model = defaultModelFor(cfg, group)
+		}
+		if in.Model == "" {
+			return badRequest("no model routes to %q; give a model in the request body", group)
+		}
+		wav := silentWAV(16000, 500*time.Millisecond)
+		req := upstream.Request{File: upstream.File{
+			Name: "test.wav", ContentType: "audio/wav", Size: int64(len(wav)),
+			Open: func() io.Reader { return bytes.NewReader(wav) },
+		}}
+		res = s.attempt(r.Context(), cfg, group, p, acc, in.Model, &req)
+	}
 	if res.canceled {
 		return nil
 	}
@@ -430,11 +437,23 @@ func (s *Server) apiTestAccount(w http.ResponseWriter, r *http.Request) error {
 	}
 	if res.tr != nil {
 		out["text"] = res.tr.Text
-	} else {
+	} else if res.class != upstream.OK {
 		out["error"] = res.msg
 	}
 	writeJSON(w, http.StatusOK, out)
 	return nil
+}
+
+// testAnthropic checks an anthropic-type account with GET /v1/models?limit=1, which costs no tokens.
+func (s *Server) testAnthropic(ctx context.Context, group string, p *config.Provider, acc *config.Account) result {
+	actx, cancel := context.WithTimeout(ctx, chatAttemptTimeout)
+	defer cancel()
+	apiKey := config.Resolve(acc.APIKey)
+	hreq, err := upstream.NewAnthropicRequest(actx, p.BaseURL+"/v1/models?limit=1", apiKey, "stt-router/"+s.opts.Version, nil)
+	if err != nil {
+		return result{class: upstream.ServerError, msg: err.Error()}
+	}
+	return s.send(ctx, accountKey(group, acc.Name), p, apiKey, hreq)
 }
 
 // defaultModelFor returns the upstream model of the first target (by model name) that uses group.

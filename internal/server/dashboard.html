@@ -696,7 +696,7 @@ async function testAccount(btn, g, n) {
   btn.disabled = true; btn.setAttribute("aria-busy", "true");
   try {
     const r = await api("POST", acctPath(g, n) + "/test");
-    if (r.ok) toast(n + ": OK with " + r.model + " in " + r.latency_ms + " ms", "ok");
+    if (r.ok) toast(n + ": OK" + (r.model ? " with " + r.model : "") + " in " + r.latency_ms + " ms", "ok");
     else toast(n + ": " + r.result + ", " + r.error, "bad");
     await load();
   } catch (e) { if (e.message !== "unauthorized") toast(e.message, "bad"); }

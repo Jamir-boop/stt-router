@@ -84,7 +84,7 @@ func TestValidationErrors(t *testing.T) {
 		},
 		"params on elevenlabs": {
 			`{"providers":{"x":{"type":"elevenlabs","base_url":"https://a"}},"models":{"m":[{"provider":"x","model":"y","params":{"a":1}}]}}`,
-			`models.m[0].params: is valid only for providers of type "openai"`,
+			`models.m[0].params: is valid only for providers of type "openai" or "anthropic"`,
 		},
 		"params on azure-speech": {
 			`{"providers":{"x":{"type":"azure-speech","base_url":"https://a"}},"models":{"m":[{"provider":"x","model":"y","params":{"a":1}}]}}`,
@@ -205,6 +205,7 @@ func fakeFFmpegPath(t *testing.T) {
 
 func TestExampleConfigIsValid(t *testing.T) {
 	t.Setenv("GROQ_API_KEY_2", "x")
+	t.Setenv("ANTHROPIC_API_KEY", "x")
 	fakeFFmpegPath(t)
 	c, created, err := Load(filepath.Join("..", "..", "config.example.json"))
 	if err != nil || created {
@@ -221,16 +222,20 @@ func TestExampleConfigIsValid(t *testing.T) {
 	if tr := c.Providers["tokenrouter"]; tr == nil || tr.Type != TypeOpenAI || tr.BaseURL != "https://api.tokenrouter.com/v1" || len(tr.Accounts) != 1 {
 		t.Fatalf("unexpected tokenrouter example: %+v", c.Providers["tokenrouter"])
 	}
+	if a := c.Providers["anthropic"]; a == nil || a.Type != TypeAnthropic || a.BaseURL != DefaultAnthropicURL || len(a.Accounts) != 1 {
+		t.Fatalf("unexpected anthropic example: %+v", c.Providers["anthropic"])
+	}
 	for i, want := range []struct{ provider, model, params string }{
 		{"tokenrouter", "deepseek/deepseek-v4.1-flash-1017-free", `{"thinking":{"type":"disabled"}}`},
 		{"tokenrouter", "z-ai/glm-5.3-flash-free", `{"reasoning_effort":"low"}`},
 		{"groq", "openai/gpt-oss-120b", `{"reasoning_effort":"low"}`},
+		{"anthropic", "claude-opus-5-5", `{"output_config":{"effort":"low"}}`},
 	} {
 		var params bytes.Buffer
 		if i < len(chain) {
 			_ = json.Compact(&params, chain[i].Params)
 		}
-		if len(chain) != 3 || chain[i].Provider != want.provider || chain[i].Model != want.model || params.String() != want.params {
+		if len(chain) != 4 || chain[i].Provider != want.provider || chain[i].Model != want.model || params.String() != want.params {
 			t.Fatalf("cleanup[%d] = %+v, want %+v", i, chain, want)
 		}
 	}
@@ -301,5 +306,22 @@ func TestFrameAncestors(t *testing.T) {
 		if err := load(o); err == nil || !strings.Contains(err.Error(), "frame_ancestors[0]") {
 			t.Errorf("%q: err = %v, want a frame_ancestors error", o, err)
 		}
+	}
+}
+
+func TestAnthropicProvider(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "c.json")
+	body := `{"providers":{"a":{"type":"anthropic","accounts":[{"name":"a1","api_key":"k"}]}},
+		"models":{"cleanup":[{"provider":"a","model":"claude-opus-5-5","params":{"output_config":{"effort":"low"}}}]}}`
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, _, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Without base_url the provider uses the Anthropic API, and params are valid for it.
+	if p := c.Providers["a"]; p.BaseURL != DefaultAnthropicURL || string(c.Models["cleanup"][0].Params) == "" {
+		t.Errorf("provider %+v, targets %+v", p, c.Models["cleanup"])
 	}
 }

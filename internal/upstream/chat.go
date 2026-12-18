@@ -15,6 +15,11 @@ import (
 func ChatBody(client map[string]json.RawMessage, model string, params json.RawMessage) ([]byte, error) {
 	body := make(map[string]json.RawMessage, len(client)+1)
 	maps.Copy(body, client)
+	return withParams(body, model, params)
+}
+
+// withParams sets the model of body, merges params over it like ChatBody, and returns the JSON.
+func withParams(body map[string]json.RawMessage, model string, params json.RawMessage) ([]byte, error) {
 	body["model"], _ = json.Marshal(model) // a string always marshals
 	if len(params) > 0 {
 		var over map[string]json.RawMessage

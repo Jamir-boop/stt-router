@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -23,7 +24,7 @@ type chatCall struct {
 	Path    string
 	Header  http.Header
 	Body    []byte
-	Account string // the Bearer key
+	Account string // the Bearer key, or the x-api-key of an anthropic-type request
 }
 
 // model is the "model" of a JSON request body.
@@ -46,7 +47,8 @@ func newChatFake(t *testing.T, handle func(c chatCall) (int, http.Header, string
 	f := &chatFake{handle: handle}
 	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
-		c := chatCall{Path: r.URL.Path, Header: r.Header.Clone(), Body: b, Account: strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")}
+		c := chatCall{Path: r.URL.Path, Header: r.Header.Clone(), Body: b,
+			Account: cmp.Or(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), r.Header.Get("X-Api-Key"))}
 		f.mu.Lock()
 		f.calls = append(f.calls, c)
 		f.mu.Unlock()
@@ -364,7 +366,7 @@ func TestChatRequestChecks(t *testing.T) {
 		{"model is a number", `{"model":7}`, 400, "model is required"},
 		{"model is null", `{"model":null}`, 400, "model is required"},
 		{"unknown model", chatReq("nope"), 404, "not served"},
-		{"no openai-type target", chatReq("scribe"), 400, "no openai-type target"},
+		{"no chat target", chatReq("scribe"), 400, "no openai-type or anthropic-type target"},
 		{"body over 1 MB", `{"model":"cleanup","messages":[{"role":"user","content":"` + strings.Repeat("x", 1<<20) + `"}]}`, 413, "larger than 1 MB"},
 	} {
 		status, body, _ := e.chat(tc.body, "")
