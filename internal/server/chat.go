@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -15,14 +16,21 @@ import (
 
 const maxChatBody = 1 << 20
 
-// shortcut: fixed 15 s per attempt, make it a config option if a provider needs more time
-const chatAttemptTimeout = 15 * time.Second
+// Variables, so that tests can set milliseconds.
+var (
+	// chatAttemptTimeout limits one attempt, so that a slow step leaves time for the next one. The last
+	// target of the chain gets the rest of chatTotalBudget.
+	chatAttemptTimeout = 5 * time.Second
+	// shortcut: one total budget for every client (under Voxtype's 14 s); add a client-sent budget when a patient client is cut
+	chatTotalBudget = 12 * time.Second
+)
 
 // handleChat serves POST /v1/chat/completions, which clients use to clean up a transcript. It
 // routes like handleTranscribe, over the openai-type and anthropic-type targets of the model. Each
 // upstream model has its own account state (see chatGroup). It does not stream.
 func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 	start := s.now()
+	deadline := time.Now().Add(chatTotalBudget) // real time, like the attempt timers; s.now can be a test clock
 	cfg := s.cfg.Load()
 	keyName, ok := s.clientAuth(cfg, r)
 	if !ok {
@@ -87,7 +95,8 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 	var sk skips
 	var refused *result // the last 4xx of an upstream: it refused this request
 	lastErr := ""
-	for _, t := range targets {
+targets:
+	for i, t := range targets {
 		p := cfg.Providers[t.Provider]
 		build := upstream.ChatBody
 		if p.Type == config.TypeAnthropic {
@@ -107,6 +116,14 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 		group := chatGroup(t.Provider, t.Model)
 		tried := map[string]bool{}
 		for {
+			remaining := time.Until(deadline)
+			if remaining <= 0 {
+				break targets
+			}
+			timeout := remaining
+			if i < len(targets)-1 {
+				timeout = min(chatAttemptTimeout, remaining)
+			}
 			acc := s.pick(group, p, 0, false, tried, &sk)
 			if acc == nil {
 				break
@@ -114,7 +131,7 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 			tried[acc.Name] = true
 			entry.Attempts++
 			entry.Provider, entry.Account, entry.UpstreamModel = t.Provider, acc.Name, t.Model
-			res := s.chatAttempt(r.Context(), t.Provider, p, acc, upstreamBody)
+			res := s.chatAttempt(r.Context(), timeout, t.Provider, p, acc, upstreamBody)
 			if res.canceled {
 				s.free(group, acc.Name)
 				entry.Status, entry.Error = 499, "client closed the request"
@@ -144,13 +161,20 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 		writeUpstreamError(w, refused.status, refused.body, refused.msg)
 		return
 	}
+	if time.Until(deadline) <= 0 {
+		// The budget ends before the client gives up, so the client sees the cause, not a dropped connection.
+		fail(http.StatusGatewayTimeout, "server_error", "timeout",
+			fmt.Sprintf("model %q did not answer within %s; last error: %s", model, chatTotalBudget, cmp.Or(lastErr, "none")))
+		return
+	}
 	s.failExhausted(w, fail, &sk, model, "", lastErr)
 }
 
 // chatAttempt sends one chat completion to one account. The result of an anthropic-type account
-// is translated to an OpenAI chat.completion body.
-func (s *Server) chatAttempt(ctx context.Context, provider string, p *config.Provider, acc *config.Account, body []byte) result {
-	actx, cancel := context.WithTimeout(ctx, chatAttemptTimeout)
+// is translated to an OpenAI chat.completion body. A timeout is a ServerError, not a cancel: send
+// checks only ctx, the client's context.
+func (s *Server) chatAttempt(ctx context.Context, timeout time.Duration, provider string, p *config.Provider, acc *config.Account, body []byte) result {
+	actx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	apiKey := config.Resolve(acc.APIKey)
 	userAgent := "stt-router/" + s.opts.Version

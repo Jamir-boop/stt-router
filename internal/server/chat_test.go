@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -536,6 +537,78 @@ func TestChatClientAbort(t *testing.T) {
 	// The slot is free again and the account is not judged.
 	if a := e.chatState("groq", "m1", "a"); a.inflight != 0 || a.Errors != 0 || !a.CooldownUntil.IsZero() {
 		t.Errorf("state after the abort: %+v", a)
+	}
+}
+
+// shortChatLimits sets the chat attempt limit and the total budget for one test.
+func shortChatLimits(t *testing.T, attempt, total time.Duration) {
+	oldAttempt, oldTotal := chatAttemptTimeout, chatTotalBudget
+	chatAttemptTimeout, chatTotalBudget = attempt, total
+	t.Cleanup(func() { chatAttemptTimeout, chatTotalBudget = oldAttempt, oldTotal })
+}
+
+// slowChatFake answers chatOK, except that the models in slow never answer while the test runs.
+func slowChatFake(t *testing.T, slow ...string) *chatFake {
+	release := make(chan struct{})
+	up := newChatFake(t, func(c chatCall) (int, http.Header, string) {
+		if slices.Contains(slow, c.model()) {
+			<-release
+		}
+		return 200, nil, chatOK
+	})
+	t.Cleanup(func() { close(release) }) // runs before the fake closes
+	return up
+}
+
+func TestChatSlowStepFailsOver(t *testing.T) {
+	shortChatLimits(t, 50*time.Millisecond, 250*time.Millisecond)
+	up := slowChatFake(t, "m1")
+	cfg := baseConfig(up.srv.URL, "a")
+	cfg.Models["cleanup"] = []config.Target{{Provider: "groq", Model: "m1"}, {Provider: "groq", Model: "m2"}}
+	e := newEnv(t, cfg, "127.0.0.1:8330")
+
+	begin := time.Now()
+	status, body, _ := e.chat(chatReq("cleanup"), "")
+	if elapsed := time.Since(begin); status != 200 || body != chatOK || elapsed >= chatTotalBudget {
+		t.Fatalf("status %d after %v, want 200 inside the budget: %s", status, elapsed, body)
+	}
+	// The timeout is a server error of the slow step, so that step backs off and the next request skips it.
+	if a := e.chatState("groq", "m1", "a"); a.inflight != 0 || a.Errors != 1 || !strings.Contains(a.LastError, "timeout") ||
+		!a.CooldownUntil.Equal(e.clock.Now().Add(5*time.Second)) {
+		t.Errorf("state of the slow step: %+v", a)
+	}
+	calls := len(up.accounts())
+	if status, _, _ := e.chat(chatReq("cleanup"), ""); status != 200 || len(up.accounts()) != calls+1 || up.last().model() != "m2" {
+		t.Errorf("second request: status %d, calls %d, want %d to m2", status, len(up.accounts()), calls+1)
+	}
+}
+
+func TestChatBudgetRunsOut(t *testing.T) {
+	shortChatLimits(t, 50*time.Millisecond, 250*time.Millisecond)
+	up := slowChatFake(t, "m1", "m2")
+	cfg := baseConfig(up.srv.URL, "a")
+	cfg.Models["cleanup"] = []config.Target{{Provider: "groq", Model: "m1"}, {Provider: "groq", Model: "m2"}}
+	e := newEnv(t, cfg, "127.0.0.1:8330")
+
+	begin := time.Now()
+	status, body, _ := e.chat(chatReq("cleanup"), "")
+	if elapsed := time.Since(begin); status != 504 || elapsed >= 2*chatTotalBudget {
+		t.Fatalf("status %d after %v, want 504 at the end of the budget: %s", status, elapsed, body)
+	}
+	var out apiError
+	if err := json.Unmarshal([]byte(body), &out); err != nil || out.Error.Type != "server_error" || !strings.Contains(out.Error.Message, "groq/a: upstream timeout") {
+		t.Errorf("body %s (err %v)", body, err)
+	}
+	if n := len(up.accounts()); n != 2 {
+		t.Errorf("%d upstream calls, want one per step", n)
+	}
+	_, logs := e.api("GET", "/api/logs", "")
+	var l struct{ Entries []LogEntry }
+	if err := json.Unmarshal([]byte(logs), &l); err != nil || len(l.Entries) != 1 {
+		t.Fatalf("logs %s (err %v)", logs, err)
+	}
+	if got := l.Entries[0]; got.Status != 504 || got.Attempts != 2 || !strings.Contains(got.Error, "upstream timeout") {
+		t.Errorf("log entry %+v", got)
 	}
 }
 
