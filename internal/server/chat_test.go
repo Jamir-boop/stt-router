@@ -581,6 +581,18 @@ func TestChatSlowStepFailsOver(t *testing.T) {
 	if status, _, _ := e.chat(chatReq("cleanup"), ""); status != 200 || len(up.accounts()) != calls+1 || up.last().model() != "m2" {
 		t.Errorf("second request: status %d, calls %d, want %d to m2", status, len(up.accounts()), calls+1)
 	}
+	// The log shows the trail of the failover; the second request, one try with 200, has none.
+	_, logs := e.api("GET", "/api/logs", "")
+	var l struct{ Entries []LogEntry }
+	if err := json.Unmarshal([]byte(logs), &l); err != nil || len(l.Entries) != 2 || strings.Count(logs, `"tried"`) != 1 {
+		t.Fatalf("logs %s (err %v)", logs, err)
+	}
+	tried := l.Entries[0].Tried
+	if len(tried) != 2 || tried[0].Step != 1 || tried[0].Outcome != "timeout" || tried[0].Status != 0 || tried[0].UpstreamModel != "m1" ||
+		!strings.Contains(tried[0].Error, "upstream timeout") || len(tried[0].Error) > 3*maxHopError ||
+		tried[1].Step != 2 || tried[1].Outcome != "ok" || tried[1].Status != 200 || tried[1].Account != "a" || tried[1].Error != "" {
+		t.Errorf("trail %+v", tried)
+	}
 }
 
 func TestChatBudgetRunsOut(t *testing.T) {

@@ -115,6 +115,7 @@ targets:
 		}
 		group := chatGroup(t.Provider, t.Model)
 		tried := map[string]bool{}
+		waited := sk.waited
 		for {
 			remaining := time.Until(deadline)
 			if remaining <= 0 {
@@ -126,12 +127,17 @@ targets:
 			}
 			acc := s.pick(group, p, 0, false, tried, &sk)
 			if acc == nil {
+				if len(tried) == 0 && sk.waited > waited {
+					entry.Tried = addHop(entry.Tried, Hop{Step: i + 1, Provider: t.Provider, UpstreamModel: t.Model, Outcome: "cooling"})
+				}
 				break
 			}
 			tried[acc.Name] = true
 			entry.Attempts++
 			entry.Provider, entry.Account, entry.UpstreamModel = t.Provider, acc.Name, t.Model
+			began := time.Now()
 			res := s.chatAttempt(r.Context(), timeout, t.Provider, p, acc, upstreamBody)
+			entry.Tried = addHop(entry.Tried, sentHop(i+1, t.Provider, acc.Name, t.Model, res, began))
 			if res.canceled {
 				s.free(group, acc.Name)
 				entry.Status, entry.Error = 499, "client closed the request"

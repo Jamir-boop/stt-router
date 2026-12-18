@@ -84,6 +84,57 @@ type LogEntry struct {
 	Attempts      int       `json:"attempts"`
 	Status        int       `json:"status"`
 	Error         string    `json:"error,omitempty"`
+	// Tried is the attempt trail. It is empty for a request with one attempt and status 200, and it
+	// is not saved in the state file.
+	Tried []Hop `json:"tried,omitempty"`
+}
+
+// Limits of the attempt trail of one request.
+const (
+	maxHops     = 8
+	maxHopError = 160 // characters
+)
+
+// Hop is one step of the attempt trail of a request: an attempt that was sent, or a step that had
+// no free account.
+type Hop struct {
+	// shortcut: Step counts the targets that can serve the request kind, so it is the chain position
+	// unless a chain mixes chat-only and speech-only providers; pass the chain index if one does.
+	Step          int    `json:"step"`
+	Provider      string `json:"provider"`
+	Account       string `json:"account"` // empty for a "cooling" hop
+	UpstreamModel string `json:"upstream_model"`
+	Status        int    `json:"status"`  // upstream HTTP status; 0 when no answer came
+	Outcome       string `json:"outcome"` // "ok", "error", "timeout", or "cooling": every account cooled down or was busy
+	Ms            int64  `json:"ms"`
+	Error         string `json:"error,omitempty"`
+}
+
+// sentHop is the hop of an attempt with result res. The error text is res.msg, which send already
+// cleaned of the key.
+func sentHop(step int, provider, account, model string, res result, began time.Time) Hop {
+	h := Hop{Step: step, Provider: provider, Account: account, UpstreamModel: model, Status: res.status,
+		Outcome: "error", Ms: time.Since(began).Milliseconds(), Error: res.msg}
+	switch {
+	case res.canceled:
+		h.Error = "canceled"
+	case res.class == upstream.OK:
+		h.Status, h.Outcome = http.StatusOK, "ok"
+	case res.timeout:
+		h.Outcome = "timeout"
+	}
+	if r := []rune(h.Error); len(r) > maxHopError {
+		h.Error = string(r[:maxHopError-1]) + "…"
+	}
+	return h
+}
+
+// addHop appends h to a trail that has fewer than maxHops.
+func addHop(trail []Hop, h Hop) []Hop {
+	if len(trail) >= maxHops {
+		return trail
+	}
+	return append(trail, h)
 }
 
 type stateFile struct {
@@ -158,6 +209,7 @@ func (s *Server) clearCooldowns(group, name string) {
 type skips struct {
 	soonest  time.Time // earliest cooldown end
 	busy     bool
+	waited   int // accounts skipped for a cooldown or max_concurrent; a step compares it to tell if it had one
 	tooBig   bool
 	format   bool
 	disabled bool
@@ -197,11 +249,13 @@ func (s *Server) choose(group string, p *config.Provider, size int64, needTS boo
 			continue
 		case now.Before(a.CooldownUntil):
 			sk.cooldown(a.CooldownUntil)
+			sk.waited++
 			continue
 		case tried[cfgA.Name]:
 			continue
 		case cfgA.MaxConcurrent > 0 && a.inflight >= cfgA.MaxConcurrent:
 			sk.busy = true
+			sk.waited++
 			continue
 		}
 		vt := max(a.vt, clock)
@@ -320,6 +374,9 @@ func (s *Server) transport(pool string) *http.Transport {
 
 // recordRequest adds a finished client request to the totals and the log.
 func (s *Server) recordRequest(e LogEntry) {
+	if e.Attempts == 1 && e.Status == http.StatusOK {
+		e.Tried = nil // most requests: the entry already tells the one route
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	day := e.Time.Local().Format(time.DateOnly)
@@ -422,7 +479,11 @@ func (s *Server) saveState() error {
 	if size := s.cfg.Load().RequestLogSize; len(l) > size {
 		l = l[len(l)-size:]
 	}
-	st.Log = l
+	st.Log = make([]LogEntry, len(l))
+	for i, e := range l {
+		e.Tried = nil // the trail is for the live dashboard only
+		st.Log[i] = e
+	}
 	b, err := json.Marshal(st)
 	s.mu.Unlock()
 	if err != nil {

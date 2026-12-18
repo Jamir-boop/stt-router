@@ -1205,7 +1205,20 @@ func TestStateSurvivesRestart(t *testing.T) {
 	if status, _, _ := e.simple("whisper", ""); status != 200 {
 		t.Fatal("first request failed")
 	}
+	// The failover has a trail in the log, and the state file does not keep it.
+	_, logs := e.api("GET", "/api/logs", "")
+	var l struct{ Entries []LogEntry }
+	if err := json.Unmarshal([]byte(logs), &l); err != nil || len(l.Entries) != 1 {
+		t.Fatalf("logs %s (err %v)", logs, err)
+	}
+	if tr := l.Entries[0].Tried; len(tr) != 2 || tr[0].Status != 429 || tr[0].Outcome != "error" || tr[0].Account != "a" || tr[0].Error == "" ||
+		tr[1].Status != 200 || tr[1].Outcome != "ok" || tr[1].Account != "b" || tr[1].Step != 1 || tr[1].UpstreamModel != "whisper-large-v3-turbo" {
+		t.Errorf("trail %+v", tr)
+	}
 	e.restart()
+	if b, err := os.ReadFile(e.state); err != nil || strings.Contains(string(b), `"tried"`) {
+		t.Errorf("state file has the trail (err %v)", err)
+	}
 	e.srv.mu.Lock()
 	a, b := e.srv.accounts["groq/a"], e.srv.accounts["groq/b"]
 	e.srv.mu.Unlock()
@@ -1221,7 +1234,7 @@ func TestStateSurvivesRestart(t *testing.T) {
 	if !strings.Contains(status, `"requests":2`) {
 		t.Errorf("totals not restored: %s", status)
 	}
-	_, logs := e.api("GET", "/api/logs", "")
+	_, logs = e.api("GET", "/api/logs", "")
 	if strings.Count(logs, `"model":"whisper"`) != 2 {
 		t.Errorf("log not restored: %s", logs)
 	}

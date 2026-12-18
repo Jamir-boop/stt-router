@@ -140,6 +140,7 @@ func (s *Server) handleTranscribe(w http.ResponseWriter, r *http.Request) {
 	if cuts == nil {
 		rf := s.routeFile(r.Context(), cfg, targets, &form.req, needTS, prog)
 		entry.Attempts, entry.Provider, entry.Account, entry.UpstreamModel = rf.attempts, rf.provider, rf.account, rf.upstreamModel
+		entry.Tried = rf.hops
 		if rf.tr != nil {
 			prog.partDone()
 			entry.AudioSeconds = rf.tr.Duration
@@ -155,6 +156,9 @@ func (s *Server) handleTranscribe(w http.ResponseWriter, r *http.Request) {
 	var last routed // the failed part, else the last part that was sent
 	for _, rf := range results {
 		entry.Attempts += rf.attempts
+		for _, h := range rf.hops { // in part order
+			entry.Tried = addHop(entry.Tried, h)
+		}
 		if rf.attempts > 0 {
 			last = rf
 		}
@@ -254,6 +258,7 @@ type routed struct {
 	refused                          *result // an upstream refused the request: a 4xx other than 413
 	sk                               skips
 	lastErr                          string
+	hops                             []Hop
 }
 
 // routeFile sends one file to the targets in order, and to the accounts of each target, until one
@@ -262,7 +267,7 @@ func (s *Server) routeFile(ctx context.Context, cfg *config.Config, targets []co
 	var out routed
 	var prep audioPrep
 	defer prep.close()
-	for _, t := range targets {
+	for i, t := range targets {
 		p := cfg.Providers[t.Provider]
 		rq := req
 		if p.Type == config.TypeAzureSpeech {
@@ -286,15 +291,21 @@ func (s *Server) routeFile(ctx context.Context, cfg *config.Config, targets []co
 			rq = &c
 		}
 		tried := map[string]bool{}
+		waited := out.sk.waited
 		for {
 			acc := s.pick(t.Provider, p, rq.File.Size, needTS, tried, &out.sk)
 			if acc == nil {
+				if len(tried) == 0 && out.sk.waited > waited {
+					out.hops = addHop(out.hops, Hop{Step: i + 1, Provider: t.Provider, UpstreamModel: t.Model, Outcome: "cooling"})
+				}
 				break
 			}
 			tried[acc.Name] = true
 			out.attempts++
 			out.provider, out.account, out.upstreamModel = t.Provider, acc.Name, t.Model
+			began := time.Now()
 			res := s.attempt(ctx, cfg, t.Provider, p, acc, t.Model, rq)
+			out.hops = addHop(out.hops, sentHop(i+1, t.Provider, acc.Name, t.Model, res, began))
 			if res.canceled {
 				s.free(t.Provider, acc.Name)
 				out.canceled = true
@@ -500,6 +511,7 @@ type result struct {
 	msg         string
 	tr          *transcript.Transcript
 	canceled    bool
+	timeout     bool // the attempt ran out of time
 }
 
 // attempt sends one request to one account.
@@ -540,11 +552,11 @@ func (s *Server) send(ctx context.Context, pool string, p *config.Provider, apiK
 		if ctx.Err() != nil {
 			return result{canceled: true}
 		}
-		msg := "network error: " + err.Error()
-		if upstream.IsTimeout(err) {
+		msg, timeout := "network error: "+err.Error(), upstream.IsTimeout(err)
+		if timeout {
 			msg = "upstream timeout: " + err.Error()
 		}
-		return result{class: upstream.ServerError, msg: msg}
+		return result{class: upstream.ServerError, msg: msg, timeout: timeout}
 	}
 	defer resp.Body.Close()
 	limit := int64(maxErrorBody)
@@ -556,7 +568,7 @@ func (s *Server) send(ctx context.Context, pool string, p *config.Provider, apiK
 		if ctx.Err() != nil {
 			return result{canceled: true}
 		}
-		return result{class: upstream.ServerError, msg: "read upstream response: " + err.Error()}
+		return result{class: upstream.ServerError, msg: "read upstream response: " + err.Error(), timeout: upstream.IsTimeout(err)}
 	}
 	class, retry := upstream.Classify(p.Type, resp.StatusCode, resp.Header, body, s.now())
 	if class != upstream.OK {

@@ -73,6 +73,7 @@ button.add:hover { background: var(--interaction); color: var(--text); }
 .sh .sp { flex: 1; }
 .sh select { padding: 1px 4px; max-width: min(50vw, 240px); }
 .sh-sub { color: var(--muted); font-size: 12px; margin: 3px 0 4px; }
+.sh-sub.stale { color: var(--error); }
 .anchor { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px 8px; margin: 4px 0 6px; }
 .anchor h2 { font-size: 15px; }
 .anchor .step:last-child { border-bottom: 0; }
@@ -160,6 +161,12 @@ button.handle { color: var(--control); cursor: grab; }
 button.err-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; width: 100%; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font-size: 12px; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 button.err-text:hover { background: none; }
 button.err-text[aria-expanded="true"] { display: block; }
+button.tries-btn { padding: 0 4px; margin-right: -4px; border-color: var(--border); border-radius: 4px; background: none; font-size: 12px; font-variant-numeric: tabular-nums; }
+button.tries-btn[aria-expanded="true"] { background: var(--interaction); border-color: var(--control); }
+.narrow-line button.tries-btn { margin: 2px 0 0; }
+#log tr.trail:hover { background: none; }
+#log tr.trail td { white-space: normal; padding: 2px 0 4px 12px; }
+.trail-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; font-family: var(--mono); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .empty { padding: 6px 0; color: var(--muted); font-size: 12px; }
 
 .chain { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; list-style: none; margin: 0; padding: 0; font-family: var(--mono); font-size: 12px; }
@@ -240,8 +247,8 @@ details.adv[open] > summary { margin-bottom: 12px; }
   .target-row { grid-template-columns: 1fr 1fr; }
   .target-row .row-btns { grid-column: 1 / -1; }
 }
-/* Offline: the data is stale, so the live sections fade. */
-#app.offline .anchor, #app.offline #groups { opacity: .6; }
+/* Offline: the data is stale. The text keeps its contrast; only the state dots fade, and a line says it. */
+#app.offline .anchor .dot, #app.offline #groups .dot { opacity: .4; }
 @media (forced-colors: active) { .dot { forced-color-adjust: none; } }
 @media (prefers-reduced-motion: no-preference) { button { transition: border-color .12s, background-color .12s; } }
 </style>
@@ -293,12 +300,13 @@ details.adv[open] > summary { margin-bottom: 12px; }
             <th scope="col">Requests</th>
             <th scope="col">Audio</th>
             <th scope="col">OK</th>
-            <th scope="col" title="Average over the requests sent upstream">Latency</th>
+            <th scope="col">Latency</th>
           </tr>
         </thead>
         <tbody id="tot-speech"></tbody>
         <tbody id="tot-chat"></tbody>
       </table>
+      <div class="sh-sub">Latency: average over the requests sent upstream.</div>
     </section>
 
     <section aria-labelledby="h-routing" class="anchor">
@@ -308,6 +316,7 @@ details.adv[open] > summary { margin-bottom: 12px; }
         <label class="inline" for="route-model">Model <select id="route-model"></select></label>
         <button type="button" class="add" id="add-step"><svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg>Add step</button>
       </div>
+      <div class="sh-sub stale" hidden></div>
       <div class="sh-sub" id="route-kind"></div>
       <div class="flow" id="routing-flow"></div>
       <details class="sh-sub legend-box" id="legend" hidden><summary>Legend</summary><div class="legend" id="legend-items"></div></details>
@@ -315,6 +324,8 @@ details.adv[open] > summary { margin-bottom: 12px; }
 
     <section aria-labelledby="h-accounts">
       <div class="sh"><h2 id="h-accounts" tabindex="-1">Accounts <span class="cnt" id="n-accounts"></span></h2></div>
+      <div class="sh-sub stale" hidden></div>
+      <div class="sh-sub">Req: speech requests of the account. Chat requests count per upstream model, on the indented rows; a provider that serves only chat shows their sum on the account row.</div>
       <div id="groups"></div>
     </section>
 
@@ -655,7 +666,7 @@ async function load(byUser) {
     if (!offlineSince && e.message !== "unauthorized") $("offline-alert").textContent = "The router does not answer. The data is stale.";
     offlineSince = offlineSince || Date.now();
     throw e;
-  } finally { paintFresh(); $("app").classList.toggle("offline", Boolean(offlineSince)); }
+  } finally { paintFresh(); paintStale(); $("app").classList.toggle("offline", Boolean(offlineSince)); }
   state = s; logs = l.entries || [];
   skew = Date.parse(s.now) - Date.now();
   render(byUser);
@@ -673,6 +684,12 @@ function paintFresh() {
     f.className = "fresh";
     f.textContent = "Updated " + (sec < 60 ? sec + " s" : Math.floor(sec / 60) + " min") + " ago" + (paused ? " · paused: " + paused : "");
   }
+}
+
+// paintStale shows the stale line over Routing and Accounts. It writes only on a change, so an idle page has no DOM change.
+function paintStale() {
+  const text = offlineSince ? "Offline since " + new Date(offlineSince).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ": data below is stale" : "";
+  for (const line of document.querySelectorAll(".stale")) if (line.textContent !== text) { line.textContent = text; line.hidden = !text; }
 }
 
 // focusFk focuses the control with the data-fk key, else the heading: a stable place after a rebuild.
@@ -774,7 +791,8 @@ function accountName(a) {
     el("span", { class: "an" + (a.state === "disabled" ? " mu" : "") }, a.name), badge];
   if (timed) {
     badge.title = "until " + new Date(a.cooldown_until).toLocaleString();
-    if (a.state === "cooldown") badge.replaceChildren(el("span", { class: "sr-only" }, "cooldown until " + clock(a.cooldown_until)), countdown(a.cooldown_until));
+    if (a.state === "cooldown") badge.replaceChildren(el("span", { class: "sr-only" }, "cooldown until " + clock(a.cooldown_until)),
+      el("span", { "aria-hidden": "true" }, "cooling "), countdown(a.cooldown_until));
   }
   return name;
 }
@@ -1450,9 +1468,29 @@ $("step-form").addEventListener("submit", async (e) => {
 
 // Log
 const openErrors = new Set(); // times of the log entries whose error text is expanded
+const openTrails = new Set(); // keys (time and model) of the log entries whose attempt trail is open
+
+// hopText is one line of an attempt trail: "step 1 · groq/groq-2 · whisper-large-v3-turbo · 429 rate limit reached · 812 ms".
+function hopText(h) {
+  if (h.outcome === "cooling") return ["step " + h.step, h.provider, h.upstream_model, el("span", { class: "warn" }, "no free account: cooling down or busy")];
+  const result = h.outcome === "ok" ? el("span", { class: "ok" }, String(h.status))
+    : el("span", { class: "bad" }, h.outcome === "timeout" ? "timeout" : [h.status || "", (h.error || "").replace(/^HTTP \d+: /, "")].filter(Boolean).join(" "));
+  return ["step " + h.step, h.provider + "/" + h.account, h.upstream_model, result, nf.format(h.ms) + " ms"];
+}
+
+// toggleTrail opens or closes the trail of a log entry. Both of its buttons (the Tries cell, and the
+// narrow line below 700 px) and its sub-row change in place, so no section is rebuilt.
+function toggleTrail(key, rowId) {
+  const open = !openTrails.delete(key);
+  if (open) openTrails.add(key);
+  for (const b of $("log").querySelectorAll('[data-trail="' + CSS.escape(key) + '"]')) b.setAttribute("aria-expanded", String(open));
+  $(rowId).hidden = !open;
+}
+
 function renderLog() {
   const q = $("log-filter").value.trim().toLowerCase(), st = $("log-status").value;
   const rows = [];
+  let matched = 0;
   for (let i = logs.length - 1; i >= 0; i--) {
     const l = logs[i];
     if (st === "ok" && l.status !== 200) continue;
@@ -1470,22 +1508,32 @@ function renderLog() {
       } }, openErrors.has(l.time) ? l.error : short) : "";
     const route = l.attempts === 0 ? (l.status === 429 ? "not sent: all cooling down" : "not sent")
       : [l.provider, l.account].filter(Boolean).join("/");
+    // An entry with a trail (more than one try, or a failure) gets a Tries button that opens a sub-row.
+    const key = l.time + " " + l.model, rowId = "trail-" + i, open = openTrails.has(key);
+    const triesBtn = (text, fk) => el("button", { type: "button", class: "tries-btn", "aria-expanded": String(open), "aria-controls": rowId,
+      "data-trail": key, "data-fk": fk + key, onclick: () => toggleTrail(key, rowId) }, text);
+    const trail = l.tried && l.tried.length;
+    matched++;
     rows.push(el("tr", {},
       el("td", { title: l.time }, time(l.time)),
       el("td", { class: "wide-col" }, l.client_key || el("span", { class: "mu" }, "none")),
       el("td", { class: "mono" }, l.model || "", l.kind ? [" ", el("span", { class: "pill mu" }, l.kind)] : null,
-        narrowLine([route, l.upstream_model].filter(Boolean).join(" · "))),
+        narrowLine([route, l.upstream_model].filter(Boolean).join(" · ")),
+        trail ? el("span", { class: "narrow-line" }, triesBtn(l.attempts + (l.attempts === 1 ? " try" : " tries"), "ltn:")) : null),
       el("td", { class: "wide-col route" + (l.attempts === 0 ? " mu" : "") }, route, l.upstream_model ? el("span", { class: "mono mu" }, l.upstream_model) : null),
       el("td", { class: "wide-col num" }, l.audio_seconds ? dur(l.audio_seconds) : ""),
       el("td", { class: "wide-col num" }, bytes(l.upload_bytes || 0)),
       el("td", { class: "wide-col num" }, nf.format(l.latency_ms) + " ms"),
-      el("td", { class: "wide-col num" }, l.attempts),
+      el("td", { class: "wide-col num" }, trail ? triesBtn([l.attempts, el("span", { class: "sr-only" }, " tries, show each attempt")], "lt:") : l.attempts),
       el("td", { class: l.status === 200 ? "st-ok" : "st-err" }, l.status),
       el("td", { class: "wrap" }, err)));
+    if (trail) rows.push(el("tr", { class: "trail", id: rowId, hidden: !open },
+      el("td", { colspan: 10 }, el("ol", { class: "trail-list", role: "list", "aria-label": "Attempts of the request at " + time(l.time) },
+        l.tried.map((h) => el("li", {}, hopText(h).flatMap((part, k) => k ? [" · ", part] : [part])))))));
   }
   const empty = logs.length ? "No requests match the filter." : "No requests yet. Requests to POST /v1/audio/transcriptions and POST /v1/chat/completions show here.";
   $("log").replaceChildren(...(rows.length ? rows : [el("tr", {}, el("td", { colspan: 10, class: "mu wrap" }, empty))]));
-  $("log-count").textContent = rows.length + " of " + logs.length;
+  $("log-count").textContent = matched + " of " + logs.length;
 }
 $("log-filter").addEventListener("input", renderLog);
 $("log-status").addEventListener("change", renderLog);
