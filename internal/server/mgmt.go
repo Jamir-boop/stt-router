@@ -115,6 +115,7 @@ type accountView struct {
 	LastUsed      time.Time `json:"last_used,omitzero"`
 	LastError     string    `json:"last_error,omitempty"`
 	LastErrorAt   time.Time `json:"last_error_at,omitzero"`
+	LastSuccessAt time.Time `json:"last_success_at,omitzero"`
 }
 
 // chatView is the state of one account for one upstream chat model, which has its own cooldown.
@@ -166,7 +167,7 @@ func (s *Server) apiStatus(w http.ResponseWriter, r *http.Request) error {
 				Name: a.Name, KeyMasked: MaskKey(a.APIKey), Enabled: a.Enabled, Weight: max(a.Weight, 1),
 				MaxConcurrent: a.MaxConcurrent, MaxFileMB: a.MaxFileMB, PlainJSON: a.PlainJSON,
 				Inflight: st.inflight, Requests: st.Requests, Errors: st.Errors, AudioSeconds: st.AudioSeconds,
-				LastUsed: st.LastUsed, LastError: st.LastError, LastErrorAt: st.LastErrorAt, State: "ready",
+				LastUsed: st.LastUsed, LastError: st.LastError, LastErrorAt: st.LastErrorAt, LastSuccessAt: st.LastSuccessAt, State: "ready",
 			}
 			switch {
 			case !a.Enabled:
@@ -190,7 +191,10 @@ func (s *Server) apiStatus(w http.ResponseWriter, r *http.Request) error {
 				}
 				pv.Chat = append(pv.Chat, c)
 				chatModels[model] = true
-				chatServed[chatGroup(name, model)] = true
+				// A chat state has no success count; a failed chat request to a speech model must not make it chat.
+				if cs.Requests > cs.Errors {
+					chatServed[chatGroup(name, model)] = true
+				}
 			}
 		}
 		for model := range chatModels {
@@ -243,7 +247,7 @@ func (s *Server) apiStatus(w http.ResponseWriter, r *http.Request) error {
 // modelKind tells if the chain of a model serves chat completions ("chat") or transcriptions ("speech").
 // The config does not store the kind. A model is chat when a step uses an anthropic provider (chat only),
 // has params (only chat reads them), or served chat (chatServed holds the chat groups "provider/model"
-// with requests), or when the log has a chat request for it.
+// with a successful request), or when the log has a successful chat request for it.
 // shortcut: a param-less openai-only chat chain with no traffic shows as speech; add a config key when that case occurs.
 func modelKind(providers map[string]*config.Provider, name string, targets []config.Target, chatServed map[string]bool, log []LogEntry) string {
 	for _, t := range targets {
@@ -252,7 +256,7 @@ func modelKind(providers map[string]*config.Provider, name string, targets []con
 		}
 	}
 	for _, e := range log {
-		if e.Kind == "chat" && e.Model == name {
+		if e.Kind == "chat" && e.Model == name && e.Status == http.StatusOK {
 			return "chat"
 		}
 	}

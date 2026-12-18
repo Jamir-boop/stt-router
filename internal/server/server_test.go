@@ -1230,6 +1230,35 @@ func TestStateSurvivesRestart(t *testing.T) {
 	}
 }
 
+// A state file from before the answered counters loads them as zero; new requests then count.
+func TestOldStateFileAnsweredZero(t *testing.T) {
+	up := newFake(t, ok)
+	e := newEnv(t, baseConfig(up.srv.URL, "a"), "127.0.0.1:8330")
+	e.http.Close()
+	if err := e.srv.Close(); err != nil {
+		t.Fatal(err)
+	}
+	old := `{"accounts":{},"totals":{"day":"2026-02-01","today":{"requests":3,"success":2,"audio_seconds":7,"latency_ms_sum":900},` +
+		`"all":{"requests":3,"success":2,"audio_seconds":7,"latency_ms_sum":900},"chat_today":{},"chat_all":{}},"log":[]}`
+	if err := os.WriteFile(e.state, []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	e.start("127.0.0.1:8330")
+	e.srv.mu.Lock()
+	all := e.srv.totals.All
+	e.srv.mu.Unlock()
+	if all.Requests != 3 || all.LatencyMs != 900 || all.Answered != 0 || all.AnsweredLatencyMs != 0 {
+		t.Fatalf("old totals: %+v", all)
+	}
+	e.simple("whisper", "")
+	e.srv.mu.Lock()
+	all = e.srv.totals.All
+	e.srv.mu.Unlock()
+	if all.Requests != 4 || all.Answered != 1 {
+		t.Errorf("totals after a request: %+v", all)
+	}
+}
+
 func TestModelsAndHealth(t *testing.T) {
 	e := newEnv(t, baseConfig("http://unused.invalid", "a"), "127.0.0.1:8330")
 	resp, _ := http.Get(e.http.URL + "/v1/models")
@@ -1269,7 +1298,7 @@ func TestModelKind(t *testing.T) {
 		"claude": {Type: config.TypeAnthropic},
 	}
 	speech := []config.Target{{Provider: "groq", Model: "whisper"}}
-	chatLog := []LogEntry{{Kind: "chat", Model: "cleanup"}, {Model: "auto"}}
+	chatLog := []LogEntry{{Kind: "chat", Model: "cleanup", Status: http.StatusOK}, {Model: "auto"}, {Kind: "chat", Model: "auto", Status: http.StatusNotFound}}
 	for _, c := range []struct {
 		name, model string
 		targets     []config.Target
@@ -1277,7 +1306,7 @@ func TestModelKind(t *testing.T) {
 		log         []LogEntry
 		want        string
 	}{
-		{"openai only", "auto", speech, nil, chatLog, "speech"},
+		{"openai only, failed chat entry", "auto", speech, nil, chatLog, "speech"},
 		{"anthropic step", "x", append(speech, config.Target{Provider: "claude", Model: "haiku"}), nil, nil, "chat"},
 		{"params", "x", []config.Target{{Provider: "groq", Model: "llama", Params: json.RawMessage(`{"a":1}`)}}, nil, nil, "chat"},
 		{"served chat", "x", []config.Target{{Provider: "groq", Model: "llama"}}, map[string]bool{"groq/llama": true}, nil, "chat"},

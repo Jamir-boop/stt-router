@@ -36,6 +36,7 @@ type accountState struct {
 	LastUsed      time.Time `json:"last_used,omitzero"`
 	LastError     string    `json:"last_error,omitempty"`
 	LastErrorAt   time.Time `json:"last_error_at,omitzero"`
+	LastSuccessAt time.Time `json:"last_success_at,omitzero"` // also set by a successful Test
 }
 
 type account struct {
@@ -50,6 +51,11 @@ type Counter struct {
 	Success      int64   `json:"success"`
 	AudioSeconds float64 `json:"audio_seconds"`
 	LatencyMs    int64   `json:"latency_ms_sum"`
+	// Answered counts the requests sent upstream at least once (attempts > 0), so a request refused
+	// while every account cooled down does not lower the average latency. A state file from before
+	// these fields loads them as zero.
+	Answered          int64 `json:"answered"`
+	AnsweredLatencyMs int64 `json:"answered_latency_ms_sum"`
 }
 
 // Totals are the request totals for today and for all time. ChatToday and ChatAll are the chat
@@ -251,6 +257,7 @@ func (s *Server) applyOutcome(a *account, class upstream.Class, retry time.Durat
 		a.RateFails, a.ServerFails, a.Invalid = 0, 0, false
 		a.CooldownUntil = time.Time{}
 		a.AudioSeconds += audio
+		a.LastSuccessAt = now
 		return
 	}
 	a.Errors++
@@ -330,6 +337,10 @@ func (s *Server) recordRequest(e LogEntry) {
 		}
 		c.AudioSeconds += e.AudioSeconds
 		c.LatencyMs += e.LatencyMs
+		if e.Attempts > 0 {
+			c.Answered++
+			c.AnsweredLatencyMs += e.LatencyMs
+		}
 	}
 	size := s.cfg.Load().RequestLogSize
 	s.reqLog = append(s.reqLog, e)
