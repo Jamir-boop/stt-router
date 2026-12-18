@@ -29,8 +29,25 @@ h3 { font-size: 12px; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .skip, .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .skip:focus { position: fixed; width: auto; height: auto; clip-path: none; left: 8px; top: 8px; background: var(--surface); border: 1px solid var(--control); padding: 6px 10px; z-index: 20; }
 
-#app > main { font-size: 13px; line-height: 1.4; padding: 6px 8px 14px; max-width: 1200px; margin: 0 auto; display: grid; gap: 10px; }
+#app > main { font-size: 13px; line-height: 1.4; padding: 6px 8px 14px; max-width: 1200px; min-width: 0; margin: 0 auto; display: grid; gap: 10px; }
 section { min-width: 0; }
+#app-main h2 { scroll-margin-top: 56px; }
+/* The last section can reach the top, so each nav link can become the active one. */
+#app-main > section:last-child { min-height: calc(100vh - 64px); }
+
+/* Sidebar: below 1000 px a sticky top bar, whose menu button opens the panel as a drawer; from 1000 px a fixed column. */
+.side { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 8px; background: var(--bg); border-bottom: 1px solid var(--border); }
+.brand { display: flex; align-items: baseline; gap: 6px; flex: none; }
+.brand b { font-size: 14px; }
+.side #health { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-panel { display: none; }
+.side.open .side-panel { display: flex; flex-direction: column; gap: 14px; position: absolute; top: 100%; left: 0; width: min(300px, 100vw); height: calc(100dvh - 100%); overflow-y: auto; padding: 10px 8px; background: var(--bg); border-right: 1px solid var(--border); box-shadow: 6px 0 18px rgba(0, 0, 0, .5); }
+.side nav ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+.side nav a { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 8px; border-radius: 5px; color: var(--muted); text-decoration: none; }
+.side nav a:hover { background: var(--interaction); color: var(--text); }
+.side nav a[aria-current="true"] { color: var(--text); font-weight: 600; background: var(--interaction); box-shadow: inset 2px 0 0 var(--accent); }
+.nav-st { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.side-status { display: grid; gap: 4px; padding: 0 8px; font-size: 12px; }
 .sub { color: var(--muted); font-size: 12px; font-family: var(--mono); overflow-wrap: anywhere; }
 .ic { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; display: block; }
 
@@ -78,7 +95,6 @@ button.add:hover { background: var(--interaction); color: var(--text); }
 .anchor h2 { font-size: 15px; }
 .anchor .step:last-child { border-bottom: 0; }
 .tot-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-height: 26px; }
-.tot-head .sp { flex: 1; }
 details.legend-box > summary { cursor: pointer; width: max-content; }
 .legend { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 2px; }
 .legend > span { display: inline-flex; align-items: center; gap: 5px; }
@@ -234,7 +250,21 @@ details.adv[open] > summary { margin-bottom: 12px; }
   .chain { display: block; list-style: decimal; padding-left: 3ch; }
   .chain li + li::before { content: none; }
 }
+@media (min-width: 1000px) {
+  #app:not([hidden]) { display: grid; grid-template-columns: 210px minmax(0, 1fr); align-items: start; }
+  #app-main h2 { scroll-margin-top: 12px; }
+  .side { height: 100vh; flex-direction: column; align-items: stretch; gap: 14px; padding: 14px 10px; border-bottom: 0; border-right: 1px solid var(--border); overflow-y: auto; }
+  .brand { padding: 0 8px; }
+  #nav-toggle { display: none; }
+  .side-panel, .side.open .side-panel { display: contents; }
+  /* The panel's parts join the column; the health line goes under the nav. */
+  .side nav { order: 1; }
+  .side #health { order: 2; flex: none; white-space: normal; padding: 10px 8px 0; border-top: 1px solid var(--border); }
+  .side-status { order: 3; }
+  .side-foot { order: 4; margin-top: auto; }
+}
 @media (pointer: coarse) {
+  .side nav a { min-height: 32px; }
   button.ib { width: 32px; height: 32px; }
   .acc-btn { min-height: 32px; }
   .step-line { grid-template-columns: 32px 14px minmax(0, 1fr) fit-content(40%) 32px; }
@@ -262,6 +292,7 @@ details.adv[open] > summary { margin-bottom: 12px; }
   <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
   <symbol id="i-x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
   <symbol id="i-stop" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M4.2 11.8l7.6-7.6"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></symbol>
 </svg>
 
 <a class="skip" id="skip" href="#app-main" hidden>Skip to content</a>
@@ -281,17 +312,32 @@ details.adv[open] > summary { margin-bottom: 12px; }
 </main>
 
 <div id="app" hidden>
+  <header class="side" id="side">
+    <div class="brand"><b>stt-router</b><span class="sub" id="side-version"></span></div>
+    <span id="health" class="sub"></span>
+    <button type="button" class="ib" id="nav-toggle" aria-expanded="false" aria-controls="side-panel" aria-label="Sections and status" title="Sections and status"><svg class="ic" aria-hidden="true"><use href="#i-menu"></use></svg></button>
+    <div class="side-panel" id="side-panel">
+      <nav aria-label="Sections" id="side-nav"><ul>
+        <li><a href="#h-totals">Totals</a></li>
+        <li><a href="#h-routing">Routing</a></li>
+        <li><a href="#h-accounts">Accounts <span class="nav-st" id="nav-accounts"></span></a></li>
+        <li><a href="#h-models">Models</a></li>
+        <li><a href="#h-keys">Client keys</a></li>
+        <li><a href="#h-log">Request log <span class="nav-st bad" id="nav-log"></span></a></li>
+      </ul></nav>
+      <div class="side-status">
+        <span id="fresh" class="fresh"></span>
+        <label class="check" for="auto"><input type="checkbox" id="auto" checked> Auto refresh</label>
+      </div>
+      <div class="side-foot" id="app-menu-slot"></div>
+    </div>
+  </header>
   <main id="app-main" tabindex="-1">
     <h1 class="sr-only">stt-router dashboard</h1>
     <div id="offline-alert" role="alert" class="sr-only"></div>
     <section aria-labelledby="h-totals">
       <div class="tot-head">
         <h2 id="h-totals" tabindex="-1">Totals</h2>
-        <span id="health" class="sub"></span>
-        <span class="sp"></span>
-        <span id="fresh" class="fresh"></span>
-        <label class="check" for="auto"><input type="checkbox" id="auto" checked> Auto refresh</label>
-        <span id="app-menu-slot"></span>
       </div>
       <table class="tot" aria-labelledby="h-totals">
         <thead>
@@ -622,15 +668,16 @@ function repositionMenu(e) {
 document.addEventListener("scroll", repositionMenu, true);
 window.addEventListener("resize", () => { if (openMenu) positionMenu(openMenu.trigger, openMenu.list); });
 
-// App-level menu in the Totals header row
+// App-level menu at the bottom of the sidebar
 $("app-menu-slot").append(menu("More", [
   { text: "Refresh now", icon: "rf", rightId: "updated", run: () => load(true).catch((e) => toast(e.message, "bad")) },
   { text: "Sign out", icon: "out", run: () => showLogin("") },
-], null, { meta: "stt-router", metaId: "meta" }));
+], null, { meta: "stt-router", metaId: "meta", trigger: el("button", { type: "button", class: "add" }, icon("more"), "More") }));
 
 // Login
 function showLogin(msg) {
   closeMenu(false);
+  setDrawer(false, false);
   sessionStorage.removeItem(KEY);
   clearInterval(timer); timer = null;
   $("app").hidden = true; $("login").hidden = false; $("skip").hidden = true;
@@ -702,6 +749,8 @@ const built = {}; // for each section, the JSON of the data of its last build
 function render(byUser) {
   $("meta").textContent = "v" + state.version + " · " + state.listen;
   $("updated").textContent = new Date().toLocaleTimeString();
+  const version = "v" + state.version;
+  if ($("side-version").textContent !== version) $("side-version").textContent = version;
   // A section whose data did not change is not rebuilt. A rebuild would drop keyboard focus, so on a timed
   // refresh a table that holds focus waits for the next one.
   const section = (id, data, build, headingId) => {
@@ -716,6 +765,8 @@ function render(byUser) {
   };
   section("totals", [state.totals, state.totals_chat], renderTotals);
   section("health", health(), paintHealth);
+  const failed = logs.filter((l) => l.status !== 200).length;
+  section("nav-log", failed, () => $("nav-log").replaceChildren(...(failed ? [nf.format(failed), el("span", { class: "sr-only" }, failed === 1 ? " failed request" : " failed requests")] : [])));
   section("routing", [sessionStorage.getItem(ROUTE_KEY), state.models, state.providers], () => renderRouting());
   section("groups", [state.providers, state.models], renderGroups, "h-accounts");
   section("models", state.models, renderModels, "h-models");
@@ -764,6 +815,9 @@ function health() {
 }
 function paintHealth() {
   const [cooling, invalid, enabled] = health(), h = $("health");
+  // The Accounts nav link gets a dot, with the same words for screen readers.
+  $("nav-accounts").replaceChildren(...(cooling || invalid ? [el("i", { class: "dot " + (invalid ? "bad" : "warn"), "aria-hidden": "true" }),
+    el("span", { class: "sr-only" }, ": " + [cooling && cooling + " cooling", invalid && invalid + " invalid"].filter(Boolean).join(", "))] : []));
   if (!cooling && !invalid) { h.replaceChildren(enabled ? "All accounts ready" : "No enabled account"); return; }
   h.replaceChildren(...[cooling ? el("span", { class: "warn" }, cooling + " cooling") : null, cooling && invalid ? ", " : null,
     invalid ? el("span", { class: "bad" }, invalid + " invalid") : null].filter(Boolean));
@@ -1537,6 +1591,45 @@ function renderLog() {
 }
 $("log-filter").addEventListener("input", renderLog);
 $("log-status").addEventListener("change", renderLog);
+
+// Sidebar. Below 1000 px its panel is a drawer: the main content is inert while it is open, Tab stays in it,
+// and Escape, a click outside or a section link closes it.
+const sideNav = $("side-nav"), navToggle = $("nav-toggle");
+const drawerOpen = () => $("side").classList.contains("open");
+function setDrawer(open, refocus) {
+  if (drawerOpen() === open) return;
+  if (!open) closeMenu(false);
+  $("side").classList.toggle("open", open);
+  navToggle.setAttribute("aria-expanded", String(open));
+  $("app-main").inert = open;
+  if (open) sideNav.querySelector("a").focus();
+  else if (refocus) navToggle.focus();
+}
+navToggle.addEventListener("click", () => setDrawer(!drawerOpen(), true));
+matchMedia("(min-width: 1000px)").addEventListener("change", () => setDrawer(false, false));
+document.addEventListener("click", (e) => { if (drawerOpen() && !$("side").contains(e.target)) setDrawer(false, false); });
+// After the menu handler: an Escape that closed a menu is defaultPrevented, and a Tab from a menu starts at its trigger.
+document.addEventListener("keydown", (e) => {
+  if (!drawerOpen() || e.defaultPrevented) return;
+  if (e.key === "Escape") { e.preventDefault(); setDrawer(false, true); return; }
+  if (e.key !== "Tab") return;
+  const stops = [navToggle, ...$("side-panel").querySelectorAll("a, input, button:not(:disabled)")].filter((x) => !x.closest(".menu"));
+  const i = stops.indexOf(document.activeElement), last = stops.length - 1;
+  if (i < 0 || (e.shiftKey ? i === 0 : i === last)) { e.preventDefault(); stops[e.shiftKey ? last : 0].focus(); }
+});
+// A section link is a plain anchor to the heading, which takes the focus (tabindex -1). The drawer closes
+// first, as the heading cannot take the focus while the main content is inert.
+sideNav.addEventListener("click", (e) => { if (e.target.closest("a")) setDrawer(false, false); });
+// The active link is the one of the first section in the band under the top bar; IntersectionObserver calls back only on a change.
+const navLinks = [...sideNav.querySelectorAll("a")], sectionOf = (a) => $(a.hash.slice(1)).closest("section"), inBand = new Set();
+const spy = new IntersectionObserver((entries) => {
+  for (const en of entries) if (en.isIntersecting) inBand.add(en.target); else inBand.delete(en.target);
+  const active = navLinks.find((a) => inBand.has(sectionOf(a)));
+  if (!active || active.hasAttribute("aria-current")) return;
+  for (const a of navLinks) a.removeAttribute("aria-current");
+  active.setAttribute("aria-current", "true");
+}, { rootMargin: "-56px 0px -60% 0px" });
+for (const a of navLinks) spy.observe(sectionOf(a));
 
 if (sessionStorage.getItem(KEY)) load().then(start).catch(() => {});
 else showLogin("");

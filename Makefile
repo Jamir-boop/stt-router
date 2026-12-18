@@ -1,4 +1,4 @@
-VERSION  ?= 0.9.0
+VERSION  ?= 0.10.0
 LDFLAGS  := -s -w -X main.version=$(VERSION)
 GO_IMAGE ?= golang:1.25
 
