@@ -20,7 +20,7 @@ You run one small binary on your machine. Your apps send OpenAI-style transcript
 - Cooldowns from `Retry-After`, from "try again in 1m2.5s" text, or exponential backoff. Bad keys are marked invalid.
 - Cooldowns, counters, and the request log survive a restart.
 - The upload is read once and replayed for each attempt. It is never decoded or re-encoded, unless an `azure-speech` group sets `convert: "ffmpeg"`.
-- A built-in dashboard: totals, a routing view, account states with live countdowns, models, client keys, and the request log.
+- A built-in dashboard that answers "is it working, and if not, what do I do?" first. Agents use the management API.
 
 ## Quick start
 
@@ -59,7 +59,7 @@ Open `http://127.0.0.1:8330/` and sign in with the management key.
 
 ### Add accounts
 
-In the dashboard, click "Add account" in a provider group. Or edit the config file and restart. See `config.example.json` for a full example.
+In the dashboard, open Setup, Accounts, and click "Add account" in a provider group. Or edit the config file and restart. See `config.example.json` for a full example.
 
 You can keep keys out of the config file. A key value `env:NAME` reads the key from the environment variable `NAME`.
 
@@ -326,7 +326,7 @@ Rules:
 - One attempt has a fixed timeout of 15 seconds. A timeout, a network error, 5xx, 408, 429, or 402 puts the account in cooldown and goes to the next account, then to the next target. 429 without `Retry-After` uses the normal backoff (30 s, doubling). 401 and 403 mark the account invalid for that model.
 - Another 4xx means the provider refuses this request, for example a parameter that it does not know. The router does not try other accounts of the same target, but it goes to the next target, because another provider can accept the request. When no target accepts it, the last upstream 4xx goes back to the client. When every account is cooling down or busy, the answer is 429 with `Retry-After`. With no enabled account, it is 503.
 - Each upstream model has its own state for each account: cooldown, counters, and rotation. Groq limits requests per model, so a 429 for `groq-1` and `openai/gpt-oss-20b` does not stop `groq-1` for other models or for transcription. `max_concurrent` counts the requests in flight for one account and one model. The state is in the state file, and Reset and a new key clear it too.
-- The dashboard lists these states under the accounts of each group, and in the Routing view for a model that served chat requests.
+- The dashboard shows a chat model that no account can serve now as a problem.
 - The request log marks these requests with `kind` `chat`. The log and the totals never hold the messages.
 
 ### Anthropic (Claude)
@@ -428,22 +428,16 @@ The router writes cooldowns, counters, totals, and the request log to the state 
 
 ## Dashboard
 
-Open `http://127.0.0.1:8330/` and sign in with the management key. The page uses one dark theme.
+Open `http://127.0.0.1:8330/` and sign in with the management key. The key stays in the browser tab; close the tab to sign out. The page uses one dark theme and self-hosted Inter fonts (`internal/server/inter-*.woff2`, SIL Open Font License, see `internal/server/inter-OFL.txt`).
 
-The Routing panel shows the path of a request for one model. Select the model at the top of the panel. The panel remembers the choice in the browser tab.
+The page has three daily views and one setup group:
 
-- Each target of the model is a step. Step 1 is "Preferred"; the next ones are "Fallback 1", "Fallback 2", and so on.
-- Each step shows the accounts of its provider group, with state, cooldown countdown, weight, and limits.
-- The step that gets the next request has an amber border and the word "next". In that step, the account that the router picks next is marked too. The status API gives this account in the `next` field of each provider group.
-- A step with no usable account has a dashed border and a reason, for example "all cooling".
-- The last row shows the answer when every step fails: 429 with `Retry-After`, or 503 when no account is enabled. A red line above it shows when no step has a usable account now.
-- A cleanup chat step shows the state of each account for its upstream model. An account with no chat request for that model yet is ready ("untried").
+- **Problems** (the home view). The heading is one sentence, for example "Speech works. mai-transcribe-2.5 is down. Cleanup works." Below it is one row for each problem that needs you: an invalid key, a model that no step can serve now, or a model whose clients got errors in the last hour with no fallback. Each row says what happened, what clients get, and has at most one fix, for example Replace key, Add fallback step, or Reset cooldown. "See failed requests" opens the Log for that model. A cooldown that ends by itself while another account serves is not a problem. "Now serving" shows the account that serves each lane (Speech for `auto`, Cleanup for `cleanup`). When a refresh fails, the heading says "The router does not answer." and the page hides the fix buttons and "Now serving" until the router answers again.
+- **Chains**. Each model and its steps, top to bottom. Move a step with the up and down buttons, remove it, or add a step. Each change is saved to the config at once. If the save fails, the old order comes back.
+- **Log**. The recent requests, with All, Failed and Retried filters and a search box. Open a row to see each attempt.
+- **Setup**: Accounts (Reset when cooling, Test, Edit, Disable or Enable, and Delete in the Edit dialog) and Client keys. The base URL and a copy button are at the bottom of the sidebar.
 
-To change the order of the steps, drag a step by its handle, or focus the handle and press Arrow Up or Arrow Down. The step menu ("...") has Move up, Move down, and Remove step. "Add step" adds a target at the end. Each change is saved to the config at once. If the save fails, the old order comes back.
-
-The account menu has Enable or Disable, Reset cooldown, Test, and Edit. Accounts in one step are not tried in a fixed order: the router takes the least recently used one, so you cannot drag accounts.
-
-The preview assumes a small upload with no timestamp format. It ignores `max_file_mb` and `plain_json`. It shows busy accounts as they were at the last refresh.
+The page refreshes every 5 seconds while the tab is visible and no dialog is open.
 
 The "Test" button sends a 0.5 second silent WAV to one account, also when the account is in cooldown. A success clears the cooldown; a failure applies the rules above. For an `anthropic` account it lists one model instead, and the result does not change the cooldowns of its chat models (use Reset for those).
 

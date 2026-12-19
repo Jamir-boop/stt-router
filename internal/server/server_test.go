@@ -1094,7 +1094,7 @@ func TestDashboardFrameAncestors(t *testing.T) {
 		return resp.Header.Get("Content-Security-Policy")
 	}
 	e := newEnv(t, baseConfig("http://unused.invalid", "a"), "127.0.0.1:8330")
-	if got := csp(e); !strings.HasSuffix(got, "frame-ancestors 'none'") {
+	if got := csp(e); !strings.HasSuffix(got, "frame-ancestors 'none'") || !strings.Contains(got, "font-src 'self';") {
 		t.Errorf("default CSP %q", got)
 	}
 	cfg := baseConfig("http://unused.invalid", "a")
@@ -1105,23 +1105,18 @@ func TestDashboardFrameAncestors(t *testing.T) {
 	}
 }
 
-func TestDashboardHasRoutingPanel(t *testing.T) {
+func TestDashboardFonts(t *testing.T) {
 	e := newEnv(t, baseConfig("http://unused.invalid", "a"), "127.0.0.1:8330")
-	resp, err := http.Get(e.http.URL + "/")
-	if err != nil {
-		t.Fatal(err)
-	}
-	b, _ := io.ReadAll(resp.Body)
-	resp.Body.Close()
-	page := string(b)
-	for _, want := range []string{`id="h-routing"`, `id="route-model"`, `id="routing-flow"`, `id="add-step"`} {
-		if !strings.Contains(page, want) {
-			t.Errorf("dashboard has no %s", want)
+	for _, name := range []string{"inter-latin.woff2", "inter-latin-ext.woff2"} {
+		resp, err := http.Get(e.http.URL + "/fonts/" + name)
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	// The panel sits between Totals and Accounts.
-	if t1, r, a := strings.Index(page, `id="h-totals"`), strings.Index(page, `id="h-routing"`), strings.Index(page, `id="h-accounts"`); !(t1 < r && r < a) {
-		t.Errorf("panel order totals=%d routing=%d accounts=%d", t1, r, a)
+		b, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != 200 || resp.Header.Get("Content-Type") != "font/woff2" || !strings.HasPrefix(string(b), "wOF2") {
+			t.Errorf("%s: status %d, type %q, %d bytes", name, resp.StatusCode, resp.Header.Get("Content-Type"), len(b))
+		}
 	}
 }
 

@@ -27,6 +27,14 @@ import (
 //go:embed dashboard.html
 var dashboardHTML []byte
 
+// The dashboard's Inter font, self-hosted so the page asks no other host for anything.
+var (
+	//go:embed inter-latin.woff2
+	fontLatin []byte
+	//go:embed inter-latin-ext.woff2
+	fontLatinExt []byte
+)
+
 // Options configure a Server.
 type Options struct {
 	ConfigPath string           // where dashboard changes are saved
@@ -149,11 +157,18 @@ func (s *Server) Handler() http.Handler {
 		if fa := s.cfg.Load().FrameAncestors; len(fa) > 0 {
 			ancestors = strings.Join(fa, " ")
 		}
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors "+ancestors)
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors "+ancestors)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Write(dashboardHTML)
 	})
+	for name, font := range map[string][]byte{"inter-latin.woff2": fontLatin, "inter-latin-ext.woff2": fontLatinExt} {
+		mux.HandleFunc("GET /fonts/"+name, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "font/woff2")
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			w.Write(font)
+		})
+	}
 	s.mgmtRoutes(mux)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "invalid_request_error", "not_found", "no route for "+r.Method+" "+r.URL.Path)

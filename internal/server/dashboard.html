@@ -7,424 +7,548 @@
 <title>stt-router</title>
 <link rel="icon" href="data:,">
 <style>
-:root {
-  color-scheme: dark;
-  /* Warm Charcoal profile: a dark-only theme, so there is no light variant. */
-  --bg: #1C1A18; --surface: #24211E; --field: #171513; --interaction: #36312C;
-  --text: #E9E4DC; --muted: #B7AEA3; --disabled: #555555; --border: #423B34; --control: #8C8175;
-  --reference: #A8C0DC; --accent: #D8B56B; --error: #EB8C88; --success: #93C9AD;
-  --selection: #FFBA30; --selection-ink: #111113; --action-ink: #111113;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+/* Palatine Control Room tokens (palatine-tokens.css), vendored as they are; only the font URLs point at the binary. */
+/* Control Room token layer. Other apps vendor a copy pinned to a Jupiter commit. See DESIGN.md for the rules. */
+
+/* Inter, served from this origin. Two files rather than six: v20 is a variable font, so one face
+   per subset covers 400 through 600. Self-hosted so the control room asks nobody else for anything:
+   nothing but 'self' in the CSP, and no font request telling a third party who is signing in. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("/fonts/inter-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("/fonts/inter-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
+    U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113,
+    U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* One palette, declared once and swapped once. Nothing below this block names a colour: light mode
+   is this block and nothing else, which is the only way a swap stays a swap. The ramp is eight
+   greys, because a console needs a page, a panel, a raise, a rule and three inks, not a hue. */
+:root {
+  /* Both ramps are named once. `color-scheme` selects between them, so an explicit choice can
+     override the operating system without copying either palette. */
+  --d1: #0b0b0c;
+  --d2: #111113;
+  --d3: #161619;
+  --d4: #1e1e22;
+  --d5: #2b2b31;
+  --d6: #878790;
+  --d7: #b0b0b8;
+  --d8: #eeeef1;
+  --l1: #f6f6f7;
+  --l2: #ffffff;
+  --l3: #fafafb;
+  --l4: #e6e6e9;
+  --l5: #d4d4d9;
+  --l6: #6b6b75;
+  --l7: #4a4a53;
+  --l8: #141416;
+
+  --g1: light-dark(var(--l1), var(--d1));
+  --g2: light-dark(var(--l2), var(--d2));
+  --g3: light-dark(var(--l3), var(--d3));
+  --g4: light-dark(var(--l4), var(--d4));
+  --g5: light-dark(var(--l5), var(--d5));
+  --g6: light-dark(var(--l6), var(--d6));
+  --g7: light-dark(var(--l7), var(--d7));
+  --g8: light-dark(var(--l8), var(--d8));
+
+  --bg: var(--g1);
+  --panel: var(--g2);
+  /* the row under the pointer, the popover seat: one step up from the panel it sits on */
+  --raise: var(--g3);
+  /* recessed: an input, a log, a definition: one step down from the panel */
+  --inset: var(--g1);
+  --border: var(--g4);
+  --line-2: var(--g5);
+  --text: var(--g8);
+  --ink-2: var(--g7);
+  --muted: var(--g6);
+
+  /* Gold marks the active locus, the one primary action, and attention. Never decoration.
+     Three values, not one: a mark passes 1.4.11 at 3:1, text has to clear 4.5:1, and a filled
+     area wants the brand gold in both modes with dark ink over it. */
+  --accent: light-dark(#b07f00, var(--gold-raw));
+  --accent-ink: light-dark(#7a5300, var(--gold-raw));
+  --accent-fill: var(--gold-raw);
+  --on-accent: #191100;
+  --accent-wash: light-dark(rgb(255 185 0 / 16%), rgb(255 185 0 / 9%));
+  --gold: var(--accent-ink);
+  --gold-wash: var(--accent-wash);
+  /* the same wash a step down, for a row a selection carries beside the one that is focused */
+  --gold-wash-soft: light-dark(rgb(255 185 0 / 7%), rgb(255 185 0 / 4%));
+  /* Red says failed or offline, and nothing else in this app says it. Green is retired: "fine" is
+     a hollow square, so the page can spend its one loud colour on the row that is wrong. */
+  --red: light-dark(#b3261e, var(--red-raw));
+  /* The diff's two inks (owner, 2026-10-14): a removed line red, an added line green, as a code review
+     reads them. Only the diff's signs, counts, washes and marks wear them; every other red still says
+     failed, and nothing else in the room is green. Text at 4.5:1 on the panel in both modes. */
+  --diff-add: light-dark(#1a7f37, #3fb950);
+  --diff-del: light-dark(#cf222e, #f85149);
+  /* The refraction palette: Mark A's rainbow (blue, pink, sky, peach, teal, lilac), muted to sit on
+     the quiet canvas, for the series of a chart and nothing else, never text, never a state. No
+     gold, no red: those two keep their meaning. Fixed order, stepped per mode and validated as a set
+     against the panel (the dataviz six checks): worst neighbours ΔE 14.7 light / 10.8 dark under
+     colour-blind simulation, 21.6 / 19.2 in full colour, every one at 3:1 or more. */
+  --viz-1: light-dark(#5d82da, #6c91eb);
+  --viz-2: light-dark(#983c75, #b95a93);
+  --viz-3: light-dark(#008fd1, #269fe1);
+  --viz-4: light-dark(#924f27, #b26c45);
+  --viz-5: light-dark(#179a8e, #20a89b);
+  --viz-6: light-dark(#7c489e, #9a65be);
+
+  /* a control's own edge, not a rule between rows: 1.4.11 wants 3:1 and --border is a hairline */
+  --field: light-dark(#8a8a92, #63636b);
+  --hair: light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 8%));
+  --hover: light-dark(rgb(0 0 0 / 4%), rgb(255 255 255 / 3%));
+  /* the chosen and picked outline rows' wash: in light one step darker than the hover's #f5f5f5, so a chosen row
+     and a hovered one never read alike (round 6); --muted stays 4.6:1 on it. In dark the selections' --border */
+  --sel-wash: light-dark(#f0f0f2, var(--border));
+  --scrim: light-dark(rgb(0 0 0 / 45%), rgb(0 0 0 / 72%));
+  --shadow: light-dark(rgb(0 0 0 / 18%), rgb(0 0 0 / 55%));
+  /* What floats over the canvas (the menus, popovers, dialogs, the palette and the toasts) stands
+     on its own surface and wears one shadow. Light: the panel's white with a clearer, still quiet
+     shadow. Dark: one step lighter than the canvas, because a shadow alone does not read on a dark
+     page, and a deeper shadow under it. */
+  --float: light-dark(var(--l2), var(--d3));
+  --float-near: light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 45%));
+  --float-far: light-dark(rgb(0 0 0 / 18%), rgb(0 0 0 / 65%));
+  --float-shadow: 0 1px 3px var(--float-near), 0 12px 32px -8px var(--float-far);
+  --sel: light-dark(rgb(255 185 0 / 45%), rgb(255 185 0 / 28%));
+  /* What a find paints: the wash under a row the query is in, and the stronger gold behind the
+     matched text itself. The wash stands between the one a carried row gets and the one the focused
+     row gets: a hit is more than carried and less than selected, and its own gold edge says the
+     rest. The mark is what the eye actually lands on, so that is where the gold goes. */
+  --hit: light-dark(rgb(255 185 0 / 11%), rgb(255 185 0 / 6%));
+  /* ponytail: --hit-mark, not --mark: a comment row already takes --mark for the ink of its kind. */
+  --hit-mark: light-dark(rgb(255 185 0 / 40%), rgb(255 185 0 / 32%));
+  /* A keycap on the words board (Settings → About): its top face, and the edge it stands on. */
+  --key-top: light-dark(var(--l2), #1b1b1f);
+  --key-edge: light-dark(var(--l5), #060607);
+  --mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+
+  /* The ground under a run's live picture and its recorded frames. */
+  --login-ground: #070809;
+  --gold-raw: #ffb900;
+  --red-raw: #f85149;
+  --disc-shine: rgb(255 255 255 / 62%);
+  --disc-warm: rgb(255 245 218 / 16%);
+  --disc-soft: rgb(255 255 255 / 16%);
+  --mask-solid: #000;
+  /* The tick a checked box wears. It is a background image, so its ink cannot be a token: this is
+     `--on-accent`, written once here rather than anywhere below the block. */
+  --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3.2 7.3l2.6 2.6L10.8 4.3' fill='none' stroke='%23191100' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --on-accent-line: rgb(0 0 0 / 25%);
+  --on-accent-wash: rgb(0 0 0 / 8%);
+
+  /* the sidebar's own width, so collapsing it is one number rather than a second layout */
+  --side: 256px;
+
+  /* the canvas: `--frame` of ground round it, four radii for boxes, and its padding */
+  --frame: 8px;
+  --r-canvas: 12px;
+  --r-float: 10px;
+  --r-ctl: 8px;
+  --r-chip: 5px;
+  --pad-y: 12px;
+  --pad-x: 16px;
+  /* a field's height: 13px text in the control's 7px padding and 1px border (a condition card's: 32px) */
+  --field-h: 34px;
+  /* what the canvas takes off the window's height: its frame, its border and its padding, twice */
+  --chrome: calc(2 * (var(--frame) + 1px + var(--pad-y)));
+
+  color-scheme: light dark;
+  --sans: "Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  font-family: var(--sans);
+  /* 13px body with tabular figures: an operator reads this table, they do not read this page */
+  font-size: 13px;
+}
+/* stt-router applies the Control Room: dark only, a sidebar on the ground and one raised canvas. */
+:root { color-scheme: dark; }
 * { box-sizing: border-box; }
-html { font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
-body { margin: 0; }
-a { color: var(--reference); }
-::selection { background: var(--selection); color: var(--selection-ink); }
-h1 { font-size: 16px; margin: 0; letter-spacing: .01em; }
-h2 { font-size: 13px; margin: 0; font-weight: 700; color: var(--text); }
-h2 .cnt { color: var(--muted); font-weight: 400; margin-left: 2px; }
-h3 { font-size: 12px; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.skip, .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.skip:focus { position: fixed; width: auto; height: auto; clip-path: none; left: 8px; top: 8px; background: var(--surface); border: 1px solid var(--control); padding: 6px 10px; z-index: 20; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--text); font: 13px/1.45 var(--sans);
+  font-feature-settings: "cv11"; -webkit-font-smoothing: antialiased; caret-color: var(--accent);
+}
+::selection { background: var(--sel); color: var(--text); }
+* { scrollbar-color: var(--line-2) transparent; scrollbar-width: thin; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+[hidden] { display: none !important; }
+h1, h2, h3, p { margin: 0; }
+h2, h3 { font-size: 13px; font-weight: 600; }
+code, .mono { font-family: var(--mono); font-size: 12px; }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+.ink2 { color: var(--ink-2); }
+.grow { flex: 1; }
+.sr-only, .skip:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip:focus { position: fixed; left: 8px; top: 8px; z-index: 60; padding: 8px 12px; background: var(--float); color: var(--text); border-radius: var(--r-ctl); box-shadow: var(--float-shadow); }
+svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
-#app > main { font-size: 13px; line-height: 1.4; padding: 6px 8px 14px; max-width: 1200px; min-width: 0; margin: 0 auto; display: grid; gap: 10px; }
-section { min-width: 0; }
-#app-main h2 { scroll-margin-top: 56px; }
-/* The last section can reach the top, so each nav link can become the active one. */
-#app-main > section:last-child { min-height: calc(100vh - 64px); }
-
-/* Sidebar: below 1000 px a sticky top bar, whose menu button opens the panel as a drawer; from 1000 px a fixed column. */
-.side { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 8px; background: var(--bg); border-bottom: 1px solid var(--border); }
-.brand { display: flex; align-items: baseline; gap: 6px; flex: none; }
-.brand b { font-size: 14px; }
-.side #health { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.side-panel { display: none; }
-.side.open .side-panel { display: flex; flex-direction: column; gap: 14px; position: absolute; top: 100%; left: 0; width: min(300px, 100vw); height: calc(100dvh - 100%); overflow-y: auto; padding: 10px 8px; background: var(--bg); border-right: 1px solid var(--border); box-shadow: 6px 0 18px rgba(0, 0, 0, .5); }
-.side nav ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
-.side nav a { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 8px; border-radius: 5px; color: var(--muted); text-decoration: none; }
-.side nav a:hover { background: var(--interaction); color: var(--text); }
-.side nav a[aria-current="true"] { color: var(--text); font-weight: 600; background: var(--interaction); box-shadow: inset 2px 0 0 var(--accent); }
-.nav-st { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.side-status { display: grid; gap: 4px; padding: 0 8px; font-size: 12px; }
-.sub { color: var(--muted); font-size: 12px; font-family: var(--mono); overflow-wrap: anywhere; }
-.ic { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; display: block; }
-
-button { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--control); background: var(--surface); color: var(--text); cursor: pointer; line-height: 1.4; }
-button:hover { background: var(--interaction); }
-button:active { border-color: var(--text); }
-button.primary { background: var(--accent); border-color: var(--accent); color: var(--action-ink); font-weight: 600; }
-button.primary:hover { box-shadow: inset 0 0 0 1px var(--action-ink); }
-button.danger { color: var(--error); }
-button:disabled, button:disabled:hover { color: var(--disabled); border-color: var(--border); background: var(--surface); box-shadow: none; cursor: default; }
-button.ib { display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 1px solid transparent; border-radius: 5px; background: none; color: var(--muted); flex: none; }
-button.ib:hover, button.ib[aria-expanded="true"] { background: var(--interaction); color: var(--text); border-color: transparent; }
-button.ib:disabled, button.ib:disabled:hover { color: var(--disabled); background: none; border-color: transparent; }
-input, select, textarea { font: inherit; font-size: 13px; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--control); background: var(--field); color: var(--text); min-width: 0; }
-#app input[type="checkbox"] { accent-color: var(--accent); }
-#app input, #app select { font-size: 12px; padding: 3px 6px; border-radius: 5px; }
+/* controls */
+button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 12px;
+  border: 1px solid var(--field); border-radius: var(--r-ctl); background: transparent; color: var(--text);
+  font: inherit; font-weight: 500; white-space: nowrap; cursor: pointer;
+}
+button:hover { background: var(--hover); border-color: var(--ink-2); }
+button.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
+button.primary:hover { filter: brightness(1.08); }
+button.quiet { border-color: transparent; color: var(--ink-2); padding: 0 10px; }
+button.quiet:hover { color: var(--text); }
+button.icon { width: 30px; height: 30px; padding: 0; border-color: transparent; color: var(--ink-2); }
+button.icon:hover { color: var(--text); }
+button:disabled, button:disabled:hover { opacity: .4; cursor: not-allowed; background: transparent; filter: none; }
+button[aria-busy="true"] { cursor: progress; }
+input, select {
+  height: var(--field-h); border: 1px solid var(--field); border-radius: var(--r-ctl); background: var(--inset);
+  color: var(--text); font: inherit; padding: 0 10px; min-width: 0;
+}
+input[type="checkbox"] { height: auto; margin: 0; accent-color: var(--text); }
+input[aria-invalid="true"] { border-color: var(--red); }
 ::placeholder { color: var(--muted); opacity: 1; }
-input[aria-invalid="true"] { border-color: var(--error); }
-label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
-label.check { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; white-space: nowrap; }
-label.inline { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); white-space: nowrap; }
 
-.num { font-variant-numeric: tabular-nums; text-align: right; }
-.mu { color: var(--muted); }
-.mono { font-family: var(--mono); font-size: 12px; }
-.ok, .st-ok { color: var(--success); }
-.warn { color: var(--accent); }
-.bad, .st-err { color: var(--error); }
-.ref { color: var(--reference); }
-.st-ok, .st-err { font-weight: 600; }
-.dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; flex: none; }
-.dot.off { background: none; border: 1.5px solid currentColor; }
-.pill { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .05em; line-height: 16px; text-transform: uppercase; white-space: nowrap; color: var(--text); background: var(--interaction); border: 1px solid var(--control); border-radius: 9px; padding: 0 6px; }
-.pill.mu { color: var(--muted); background: none; border-color: var(--border); font-weight: 600; }
-button.add { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-color: transparent; background: none; color: var(--muted); font-size: 12px; white-space: nowrap; }
-button.add:hover { background: var(--interaction); color: var(--text); }
+/* status: shape and word. Ready a hollow square, cooling a gold square, failed or invalid a red diamond, disabled a grey bar. */
+.st { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; color: var(--ink-2); }
+.st::before { content: ""; width: 8px; height: 8px; border-radius: 1.5px; flex: none; }
+.st.ready::before { box-shadow: inset 0 0 0 1.5px var(--muted); }
+.st.cool { color: var(--accent-ink); }
+.st.cool::before { background: var(--accent-fill); }
+.st.bad { color: var(--red); }
+.st.bad::before { background: var(--red); border-radius: 1px; transform: rotate(45deg) scale(.88); }
+.st.off { color: var(--muted); }
+.st.off::before { height: 2px; background: var(--muted); }
 
-/* Section header rule */
-.sh { display: flex; align-items: center; gap: 8px; min-height: 26px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
-.sh .sp { flex: 1; }
-.sh select { padding: 1px 4px; max-width: min(50vw, 240px); }
-.sh-sub { color: var(--muted); font-size: 12px; margin: 3px 0 4px; }
-.sh-sub.stale { color: var(--error); }
-.anchor { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px 8px; margin: 4px 0 6px; }
-.anchor h2 { font-size: 15px; }
-.anchor .step:last-child { border-bottom: 0; }
-.tot-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-height: 26px; }
-details.legend-box > summary { cursor: pointer; width: max-content; }
-.legend { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 2px; }
-.legend > span { display: inline-flex; align-items: center; gap: 5px; }
+/* the shell: a sidebar on the ground, one raised canvas */
+.app { display: grid; grid-template-columns: var(--side) minmax(0, 1fr); align-items: start; }
+.top { display: none; }
+.side { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; padding: 16px 12px 14px; overflow: auto; }
+.brand { display: flex; align-items: baseline; gap: 8px; padding: 2px 10px 18px; }
+.brand b { font-weight: 600; font-size: 14px; letter-spacing: .01em; }
+.nav { display: flex; flex-direction: column; gap: 2px; }
+.nav-label { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding: 16px 10px 6px; }
+.nav a {
+  position: relative; display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px;
+  border-radius: var(--r-ctl); color: var(--ink-2); text-decoration: none;
+}
+.nav a:hover { background: var(--hover); color: var(--text); }
+.nav a[aria-current="page"] { background: var(--panel); box-shadow: inset 0 0 0 1px var(--border); color: var(--text); }
+.nav a[aria-current="page"]::before { content: ""; position: absolute; left: 4px; top: 9px; bottom: 9px; width: 2px; border-radius: 1px; background: var(--text); }
+.count { margin-left: auto; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--accent-ink); }
+.count:empty { display: none; }
+.side-foot { margin-top: auto; padding: 14px 10px 0; border-top: 1px solid var(--border); display: grid; gap: 6px; }
+.side-foot .lbl { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.copyline { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.copyline code { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
 
-/* Totals: 2-row ledger table */
-table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
-.tot th, .tot td { padding: 0 6px; height: 22px; text-align: right; white-space: nowrap; }
-.tot th { font-size: 12px; font-weight: 500; color: var(--muted); border-bottom: 1px solid var(--border); }
-.tot thead th { height: 26px; }
-.fresh { font-weight: 400; color: var(--muted); }
-.fresh.bad { color: var(--error); }
-.tot td { font-weight: 600; }
-.tot tbody th { color: var(--muted); font-size: inherit; font-weight: 400; border-bottom: 0; text-align: left; }
-.tot tbody th.kind { color: var(--text); font-weight: 600; padding-left: 0; vertical-align: top; }
-.tot tbody + tbody > tr:first-child > *, .tot tbody tr + tr > * { border-top: 1px solid color-mix(in srgb, var(--border) 50%, transparent); }
+#main {
+  margin: var(--frame) var(--frame) var(--frame) 0; min-height: calc(100dvh - 2 * var(--frame)); min-width: 0;
+  background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-canvas); padding: var(--pad-y) var(--pad-x) 28px;
+}
+#main:focus { outline: none; }
+.head {
+  position: relative; display: flex; align-items: baseline; gap: 6px 12px; flex-wrap: wrap;
+  margin: 0 calc(-1 * var(--pad-x)) 3px; padding: 4px var(--pad-x) 10px; border-bottom: 1px solid var(--border);
+}
+.head::after { content: ""; position: absolute; left: 0; right: 0; bottom: -4px; border-bottom: 1px solid var(--border); }
+.head h1 { font-size: 17px; font-weight: 600; letter-spacing: -.01em; text-wrap: balance; }
+.head h1:focus { outline: none; }
+.head > button { align-self: center; }
+.sec { margin: 0 calc(-1 * var(--pad-x)); padding: 18px var(--pad-x) 16px; border-bottom: 1px solid var(--border); }
+.sec:last-child { border-bottom: 0; }
+.sec-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; min-height: 30px; }
+.empty { padding: 18px 0; color: var(--ink-2); }
 
-/* Routing: 24 px step lines + indented account line */
-.flow { display: grid; }
-.steps { list-style: none; margin: 0; padding: 0; display: grid; }
-.step { border-bottom: 1px solid color-mix(in srgb, var(--border) 35%, transparent); }
-.step.dragging { outline: 1px dashed var(--control); outline-offset: -1px; background: var(--surface); }
-.step-line { display: grid; grid-template-columns: 24px 14px minmax(0, 1fr) fit-content(40%) 24px; align-items: center; column-gap: 6px; min-height: 24px; }
-button.handle { color: var(--control); cursor: grab; }
-.step .n { font-size: 12px; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
-.step.next .n { color: var(--text); font-weight: 700; }
-.step .t { display: flex; align-items: baseline; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; }
-.step .t > * { flex: none; }
-.step .t .um, .step .t .chip { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.step .t .chip { flex-shrink: 100; } /* the params shrink before the model name */
-.chip { font-family: var(--mono); font-size: 12px; color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; }
-.step .t b { font-weight: 600; }
-.step.dead .t { color: var(--muted); }
-.reason { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.accs { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 2px 10px; padding: 0 0 4px 44px; font-size: 12px; }
-.acc-btn { display: inline-flex; align-items: center; gap: 5px; padding: 1px 3px; margin: -1px -3px; border: 0; border-radius: 4px; background: none; color: var(--text); font: inherit; min-height: 24px; text-align: left; cursor: pointer; }
-.acc-btn .an { min-width: 0; overflow-wrap: anywhere; }
-.acc-btn .warn { white-space: nowrap; }
-.acc-btn:hover, .acc-btn[aria-expanded="true"] { background: var(--interaction); }
-.acc-btn.pick .an { text-decoration: underline; text-decoration-color: var(--text); text-underline-offset: 3px; }
-.acc { display: inline-grid; min-width: 0; max-width: 100%; }
-.acc-err { color: var(--muted); font-size: 12px; max-width: min(60ch, 100%); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-.end { display: flex; align-items: center; gap: 6px; min-height: 22px; padding-left: 20px; font-size: 12px; color: var(--muted); }
-.end.alarm { color: var(--error); font-weight: 600; }
+/* problems, worst first */
+.problems { list-style: none; margin: 0 calc(-1 * var(--pad-x)); padding: 0; }
+.prob {
+  display: grid; grid-template-columns: 10px minmax(0, 1fr) 170px 320px; gap: 4px 18px; align-items: start;
+  padding: 16px var(--pad-x); border-bottom: 1px solid var(--border);
+}
+.prob > .st { margin-top: 5px; }
+.prob .say { font-size: 14px; font-weight: 500; max-width: 72ch; text-wrap: pretty; }
+.prob .then { color: var(--ink-2); margin-top: 3px; max-width: 72ch; text-wrap: pretty; }
+.prob .when { padding-top: 1px; font-variant-numeric: tabular-nums; }
+.w-bad { color: var(--red); }
+.prob .acts { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+.firstrun { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 18px 0; font-size: 14px; }
 
-/* Accounts, Models, Client keys, Request log tables */
-.group + .group { margin-top: 8px; }
-.gh { display: flex; align-items: center; gap: 8px; min-height: 24px; padding-top: 4px; }
-.gh .gh-meta { min-width: 0; flex: 1; }
-.table-wrap { overflow-x: auto; max-width: 100%; }
-.table-wrap button:focus-visible { outline-offset: -2px; } /* the scroller would clip an outer ring */
-.tbl th, .tbl td { height: 22px; padding: 0 6px; border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent); vertical-align: middle; white-space: nowrap; font-size: 12px; }
-.tbl th { font-size: 12px; font-weight: 500; color: var(--muted); text-align: left; border-bottom-color: var(--border); background: var(--bg); position: sticky; top: 0; z-index: 1; }
-.tbl th.num, .tbl td.num { text-align: right; }
-.tbl th:first-child, .tbl td:first-child { padding-left: 0; }
-.tbl th.act, .tbl td.act { width: 1%; padding-right: 0; text-align: right; }
-.tbl tbody tr:hover { background: var(--interaction); }
-.tbl tbody tr:last-child td { border-bottom: 0; }
-.tbl td.mono { font-size: 12px; }
-.tbl td.wrap { white-space: normal; min-width: 160px; max-width: 360px; overflow-wrap: anywhere; padding-top: 2px; padding-bottom: 2px; }
-.tbl td.clip { max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
-.name-cell { display: inline-flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; white-space: normal; overflow-wrap: anywhere; }
-.name-cell .dot { align-self: flex-start; margin-top: 5px; } /* on the first line when the name wraps */
-.name-cell .warn { white-space: nowrap; }
-.group table { table-layout: fixed; }
-/* One column grid for every provider group; Name and Last error share the rest. */
-.group th:first-child { white-space: normal; }
-.group th.act { width: 30px; }
-.group .c-key { width: 96px; }
-.group .c-req { width: 56px; }
-.group .c-audio { width: 72px; }
-.group .c-err { width: 48px; }
-.group .c-used { width: 80px; }
-.group td.num { overflow-wrap: anywhere; white-space: normal; }
-.group td.wrap { min-width: 0; }
-#log td.wrap { min-width: 200px; max-width: none; }
-#log td.route { white-space: normal; overflow-wrap: anywhere; min-width: 120px; max-width: 260px; }
-#log td.route .mu { display: block; }
-.wide-col { display: none; }
-.narrow-line { display: block; white-space: normal; overflow-wrap: anywhere; color: var(--muted); font-size: 12px; }
-button.err-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; width: 100%; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font-size: 12px; text-align: left; white-space: normal; overflow-wrap: anywhere; }
-button.err-text:hover { background: none; }
-button.err-text[aria-expanded="true"] { display: block; }
-button.tries-btn { padding: 0 4px; margin-right: -4px; border-color: var(--border); border-radius: 4px; background: none; font-size: 12px; font-variant-numeric: tabular-nums; }
-button.tries-btn[aria-expanded="true"] { background: var(--interaction); border-color: var(--control); }
-.narrow-line button.tries-btn { margin: 2px 0 0; }
-#log tr.trail:hover { background: none; }
-#log tr.trail td { white-space: normal; padding: 2px 0 4px 12px; }
-.trail-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; font-family: var(--mono); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
-.empty { padding: 6px 0; color: var(--muted); font-size: 12px; }
+/* now serving: one row per lane */
+.serving { display: grid; grid-template-columns: 76px auto 16px minmax(0, 1fr) auto; gap: 10px 14px; align-items: center; }
+.lane { display: contents; }
+.serving .k { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); }
+.serving .to { display: flex; gap: 10px; align-items: baseline; min-width: 0; flex-wrap: wrap; }
+.serving .meta { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.serving > .lane > svg { color: var(--muted); }
 
-.chain { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; list-style: none; margin: 0; padding: 0; font-family: var(--mono); font-size: 12px; }
-.chain li { min-width: 0; overflow-wrap: anywhere; }
-.chain li + li::before { content: "→" / ""; color: var(--muted); margin-right: 4px; }
-#models td.name { width: 1%; }
-#models td.chain-cell { white-space: normal; }
-.link-btn { padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 700; text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
-.link-btn:hover { background: none; text-decoration-color: var(--accent); }
-#models tr { cursor: pointer; }
-.nest td:first-child { padding-left: 16px; }
+/* chains */
+.chain + .chain { margin-top: 18px; }
+.chain-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; min-height: 30px; }
+.chain-head .name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-family: var(--mono); font-size: 13px; font-weight: 500; }
+.steps { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--r-ctl); overflow: hidden; }
+.step { display: grid; grid-template-columns: 22px minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 8px 8px 8px 12px; }
+.step + .step { border-top: 1px solid var(--border); }
+.step:hover { background: var(--raise); }
+.step .pos { color: var(--muted); }
+.step .what { min-width: 0; }
+.step .prov { color: var(--ink-2); margin-right: 8px; }
+.step .model { overflow-wrap: anywhere; }
+.step .params { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; overflow-wrap: anywhere; }
+.step .accts { display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 12px; }
+.step .tools { display: flex; gap: 2px; }
 
-.filters { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 5px 0; }
-.filters label { flex: 1 1 160px; max-width: 280px; }
-.filters input[type="search"] { width: 100%; }
+/* accounts and client keys: rows, not cards */
+.rows { list-style: none; margin: 0 calc(-1 * var(--pad-x)); padding: 0; }
+.r { display: grid; gap: 4px 14px; align-items: center; padding: 9px var(--pad-x); border-bottom: 1px solid var(--border); }
+.r:last-child { border-bottom: 0; }
+.r.th { color: var(--muted); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; padding-top: 6px; padding-bottom: 6px; }
+.acct { grid-template-columns: 170px minmax(0, 1fr) 80px 150px 230px; }
+.acct .name { overflow-wrap: anywhere; }
+.acct .err { grid-column: 2 / -1; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.acts { display: flex; gap: 2px; justify-content: flex-end; flex-wrap: wrap; }
+.ckey { grid-template-columns: minmax(0, 1fr) 160px auto; }
 
-/* Menus (fixed positioned on open so scroll containers never clip them) */
-.menu-wrap { display: inline-flex; max-width: 100%; vertical-align: middle; }
-.menu { position: fixed; z-index: 30; width: max-content; min-width: min(170px, calc(100vw - 12px)); max-width: calc(100vw - 12px); max-height: calc(100vh - 12px); overflow: auto; display: grid; padding: 4px; background: var(--surface); border: 1px solid var(--control); border-radius: 7px; box-shadow: 0 6px 18px rgba(0, 0, 0, .5); font-size: 12px; }
-.menu[hidden] { display: none; }
-.menu .menu-meta { white-space: pre-line; max-width: 60ch; padding: 4px 8px 6px; margin-bottom: 3px; border-bottom: 1px solid var(--border); color: var(--muted); font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
-.menu button, .menu button:disabled { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: transparent; text-align: left; padding: 5px 8px; border-radius: 4px; white-space: nowrap; }
-.menu button:not(:disabled):hover, .menu button:focus-visible { background: var(--interaction); }
-.menu button .m-right { margin-left: auto; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; padding-left: 10px; }
+/* log */
+.filters { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 14px 0 12px; }
+.seg { display: inline-flex; border: 1px solid var(--field); border-radius: var(--r-ctl); overflow: hidden; }
+.seg button { height: 30px; padding: 0 12px; border: 0; border-radius: 0; color: var(--muted); font-weight: 400; }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button:hover { color: var(--text); }
+.seg button[aria-pressed="true"] { color: var(--text); background: var(--border); -webkit-text-stroke: .4px currentColor; }
+.seg .n { color: var(--muted); font-variant-numeric: tabular-nums; -webkit-text-stroke: 0; }
+.search { position: relative; flex: 0 1 300px; }
+.search svg { position: absolute; left: 10px; top: 9px; color: var(--muted); }
+.search input { width: 100%; padding-left: 32px; height: 32px; }
+.log-wrap { margin: 0 calc(-1 * var(--pad-x)); overflow-x: auto; }
+table.log { width: 100%; border-collapse: collapse; border-top: 1px solid var(--border); }
+.log th { padding: 6px 14px 6px 0; text-align: left; color: var(--muted); font-size: 11px; font-weight: 400; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
+.log td { padding: 4px 14px 4px 0; border-top: 1px solid var(--border); white-space: nowrap; }
+.log th:first-child, .log td:first-child { padding-left: var(--pad-x); }
+.log th:last-child, .log td:last-child { padding-right: var(--pad-x); }
+.log .num { text-align: right; color: var(--ink-2); }
+.log td.mono { white-space: normal; }
+.log tbody tr:not(.trail):hover { background: var(--raise); }
+.lr { height: 28px; margin-left: -6px; padding: 0 6px; gap: 4px; border-color: transparent; color: var(--ink-2); font-weight: 400; font-variant-numeric: tabular-nums; }
+.lr svg { color: var(--muted); }
+.lr[aria-expanded="true"] svg { transform: rotate(90deg); }
+.lr-plain { display: inline-block; padding-left: 20px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.log tr.trail td { padding-top: 10px; padding-bottom: 12px; padding-left: 46px; background: var(--inset); white-space: normal; }
+.log tr.trail ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.log tr.trail li { display: grid; grid-template-columns: 54px 180px minmax(0, 1fr); gap: 12px; align-items: baseline; }
+.log tr.trail li .st { white-space: normal; }
 
-/* Login card & dialogs */
-.login { width: calc(100% - 16px); max-width: 380px; margin: 12vh auto; }
-.login-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
-.login-head { padding: 10px 12px; border-bottom: 1px solid var(--border); }
-.login form { display: grid; gap: 12px; padding: 16px; }
-dialog { border: 1px solid var(--control); border-radius: 10px; background: var(--surface); color: var(--text); padding: 0; width: min(520px, calc(100vw - 24px)); }
-dialog::backdrop { background: rgba(0, 0, 0, .6); }
-dialog form { display: grid; gap: 12px; padding: 16px; }
+/* floats: the dialogs and the toast */
+dialog {
+  border: 1px solid var(--line-2); border-radius: var(--r-float); background: var(--float); color: var(--text);
+  box-shadow: var(--float-shadow); padding: 0; width: min(480px, calc(100vw - 24px));
+}
+dialog::backdrop { background: var(--scrim); }
+dialog form { display: grid; gap: 14px; padding: 18px 18px 16px; }
+dialog h2 { font-size: 15px; }
+dialog label { display: grid; gap: 6px; color: var(--muted); font-size: 12px; }
+dialog label.check { display: inline-flex; align-items: center; gap: 8px; color: var(--text); font-size: 13px; }
 dialog .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-dialog .foot { display: flex; justify-content: flex-end; gap: 8px; position: sticky; bottom: 0; margin: 0 -16px -16px; padding: 10px 16px 16px; background: var(--surface); border-top: 1px solid var(--border); }
-dialog .err, .login .err { color: var(--error); font-size: 13px; min-height: 1em; }
-dialog label.check { color: var(--text); font-size: 13px; }
-.target-row { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 6px; align-items: center; }
-.row-btns { display: flex; gap: 6px; }
-.target-row .params { grid-column: 1 / -1; }
-.params { display: grid; gap: 4px; }
-.field-err { color: var(--error); font-size: 12px; }
+dialog .row:has(> [hidden]) { grid-template-columns: 1fr; }
+dialog .sub { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+dialog .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+dialog .err, .field-err { color: var(--red); font-size: 12px; }
+dialog .err:empty, .field-err:empty { display: none; }
 details.adv { display: grid; gap: 12px; }
 details.adv > summary { cursor: pointer; color: var(--muted); font-size: 12px; width: max-content; }
 details.adv[open] > summary { margin-bottom: 12px; }
-.secret { font-family: var(--mono); font-size: 12px; padding: 8px; background: var(--field); border-radius: 6px; user-select: all; overflow-wrap: anywhere; }
+.target-row { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 6px; align-items: center; }
+.target-row .params { grid-column: 1 / -1; }
+.row-btns { display: flex; gap: 2px; }
+.params { display: grid; gap: 4px; }
+.secret { font-family: var(--mono); font-size: 12px; padding: 8px; background: var(--inset); border-radius: var(--r-ctl); user-select: all; overflow-wrap: anywhere; }
+#toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 50; display: grid; gap: 8px; justify-items: center; width: max-content; max-width: calc(100vw - 24px); }
+.toast {
+  display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--float); border: 1px solid var(--line-2);
+  border-radius: var(--r-float); box-shadow: var(--float-shadow); overflow-wrap: anywhere;
+}
+.toast button.icon { width: 24px; height: 24px; margin: -4px -6px -4px 0; }
 
-#toast { position: fixed; right: 16px; bottom: 16px; display: grid; gap: 8px; z-index: 40; max-width: min(460px, calc(100vw - 32px)); }
-#toast > div { display: grid; gap: 8px; }
-.toast { display: flex; align-items: flex-start; gap: 8px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--accent); padding: 8px 12px; border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, .45); overflow-wrap: anywhere; }
-.toast > span { flex: 1; }
-.toast.bad { border-left-color: var(--error); }
-.toast.ok { border-left-color: var(--success); }
+/* sign-in */
+.login { width: calc(100% - 24px); max-width: 380px; margin: 14vh auto; background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-canvas); }
+.login form { display: grid; gap: 14px; padding: 18px; }
+.login label { display: grid; gap: 6px; color: var(--muted); font-size: 12px; }
+.login .sub { color: var(--muted); font-size: 12px; }
+.login .err { color: var(--red); font-size: 12px; }
+.login .err:empty { display: none; }
 
-@media (min-width: 700px) {
-  #app > main { padding: 12px 18px 24px; gap: 14px; }
-  .wide-col { display: table-cell; }
-  .narrow-line { display: none; }
+@media (max-width: 1100px) {
+  .prob { grid-template-columns: 10px minmax(0, 1fr) 150px; }
+  .prob .acts { grid-column: 2 / -1; justify-content: flex-start; margin-top: 8px; }
+  .acct { grid-template-columns: 150px minmax(0, 1fr) 80px 150px; }
+  .acct .acts { grid-column: 2 / -1; justify-content: flex-start; }
 }
-@media (max-width: 699px) {
-  /* Step lines wrap, so the upstream model and the params are never cut; the params get their own line. */
-  .step-line { align-items: start; }
-  .step .t { display: block; white-space: normal; overflow-wrap: anywhere; padding: 3px 0; }
-  .step .t .chip { display: block; width: fit-content; max-width: 100%; margin-top: 2px; white-space: normal; }
-  .chain { display: block; list-style: decimal; padding-left: 3ch; }
-  .chain li + li::before { content: none; }
+/* a phone: no frame, the sidebar is a top bar and its menu */
+@media (max-width: 767px) {
+  .app { display: block; }
+  .top {
+    display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 20; height: 52px;
+    padding: 0 4px 0 16px; background: var(--bg); border-bottom: 1px solid var(--border);
+  }
+  .top b { font-weight: 600; font-size: 14px; }
+  .top .where { color: var(--ink-2); }
+  .top .count { margin-left: 0; font-size: 12px; }
+  .side { display: none; }
+  .app.menu-open .side {
+    display: flex; position: fixed; z-index: 30; top: 56px; left: 8px; right: 8px; height: auto; max-height: calc(100dvh - 64px);
+    padding: 8px; background: var(--float); border-radius: var(--r-float); box-shadow: var(--float-shadow);
+  }
+  .app.menu-open .brand { display: none; }
+  .side-foot { margin-top: 10px; }
+  #main { margin: 0; border: 0; border-radius: 0; min-height: calc(100dvh - 52px); }
+  .prob { grid-template-columns: 10px minmax(0, 1fr); }
+  .prob .when, .prob .acts { grid-column: 2; }
+  .serving { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .lane { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+  .serving .k { flex-basis: 100%; }
+  .serving > .lane > svg { display: none; }
+  .serving .meta { text-align: left; }
+  .step { grid-template-columns: 18px minmax(0, 1fr) auto; row-gap: 4px; }
+  .step .what { grid-column: 2 / -1; }
+  .step .accts { grid-column: 2; grid-row: 2; }
+  .step .tools { grid-column: 3; grid-row: 2; }
+  .r.th { display: none; }
+  .acct { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+  .acct .name { order: -1; flex-basis: 100%; font-weight: 500; }
+  .acct .acts, .acct .err { flex-basis: 100%; justify-content: flex-start; }
+  .ckey { grid-template-columns: minmax(0, 1fr) auto; }
+  .ckey .acts { grid-column: 1 / -1; justify-content: flex-start; }
+  .log .wide { display: none; }
+  .log td, .log .st { white-space: normal; }
+  .log tr.trail td { padding-left: var(--pad-x); }
+  .log tr.trail li { grid-template-columns: 1fr; gap: 0; }
+  .search { flex: 1 1 100%; }
+  dialog .row, .target-row { grid-template-columns: 1fr; }
 }
-@media (min-width: 1000px) {
-  #app:not([hidden]) { display: grid; grid-template-columns: 210px minmax(0, 1fr); align-items: start; }
-  #app-main h2 { scroll-margin-top: 12px; }
-  .side { height: 100vh; flex-direction: column; align-items: stretch; gap: 14px; padding: 14px 10px; border-bottom: 0; border-right: 1px solid var(--border); overflow-y: auto; }
-  .brand { padding: 0 8px; }
-  #nav-toggle { display: none; }
-  .side-panel, .side.open .side-panel { display: contents; }
-  /* The panel's parts join the column; the health line goes under the nav. */
-  .side nav { order: 1; }
-  .side #health { order: 2; flex: none; white-space: normal; padding: 10px 8px 0; border-top: 1px solid var(--border); }
-  .side-status { order: 3; }
-  .side-foot { order: 4; margin-top: auto; }
-}
+/* a finger needs a 44px target */
 @media (pointer: coarse) {
-  .side nav a { min-height: 32px; }
-  button.ib { width: 32px; height: 32px; }
-  .acc-btn { min-height: 32px; }
-  .step-line { grid-template-columns: 32px 14px minmax(0, 1fr) fit-content(40%) 32px; }
-  .accs { padding-left: 52px; }
-  .group th.act { width: 38px; }
-  input, select, textarea, #app input, #app select { font-size: 16px; }
+  button, .seg button, .nav a, input, select { min-height: 44px; }
+  button.icon { width: 44px; height: 44px; }
+  .lr { min-height: 44px; }
 }
-@media (max-width: 520px) {
-  dialog .row { grid-template-columns: 1fr; }
-  .target-row { grid-template-columns: 1fr 1fr; }
-  .target-row .row-btns { grid-column: 1 / -1; }
-}
-/* Offline: the data is stale. The text keeps its contrast; only the state dots fade, and a line says it. */
-#app.offline .anchor .dot, #app.offline #groups .dot { opacity: .4; }
-@media (forced-colors: active) { .dot { forced-color-adjust: none; } }
-@media (prefers-reduced-motion: no-preference) { button { transition: border-color .12s, background-color .12s; } }
+@media (forced-colors: active) { .st::before { forced-color-adjust: none; } }
+@media (prefers-reduced-motion: no-preference) { button { transition: background-color .12s, border-color .12s; } }
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-more" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r=".7" fill="currentColor"/><circle cx="8" cy="8" r=".7" fill="currentColor"/><circle cx="12.5" cy="8" r=".7" fill="currentColor"/></symbol>
-  <symbol id="i-grip" viewBox="0 0 16 16"><circle cx="6" cy="4" r=".6" fill="currentColor"/><circle cx="10" cy="4" r=".6" fill="currentColor"/><circle cx="6" cy="8" r=".6" fill="currentColor"/><circle cx="10" cy="8" r=".6" fill="currentColor"/><circle cx="6" cy="12" r=".6" fill="currentColor"/><circle cx="10" cy="12" r=".6" fill="currentColor"/></symbol>
-  <symbol id="i-rf" viewBox="0 0 16 16"><path d="M13.5 8A5.5 5.5 0 1 1 11.9 4.1"/><path d="M12.5 1.5v3h-3"/></symbol>
-  <symbol id="i-out" viewBox="0 0 16 16"><path d="M6.5 2.5h-4v11h4M10.5 5l3 3-3 3M13.5 8h-7"/></symbol>
-  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
-  <symbol id="i-x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
-  <symbol id="i-stop" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M4.2 11.8l7.6-7.6"/></symbol>
-  <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4M12 17h.01"/></symbol>
+  <symbol id="i-chains" viewBox="0 0 24 24"><path d="M9 15l6-6"/><path d="M11 6.5l1.5-1.5a4 4 0 0 1 5.5 5.5L16.5 12"/><path d="M13 17.5 11.5 19a4 4 0 0 1-5.5-5.5L7.5 12"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8M16 7l2 2M14 9l2 2"/></symbol>
+  <symbol id="i-laptop" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="10" rx="1.5"/><path d="M2 19h20"/></symbol>
+  <symbol id="i-log" viewBox="0 0 24 24"><path d="M6 3.5h12v17H6z"/><path d="M9.5 8.5h5M9.5 12h5M9.5 15.5h3"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
 </svg>
 
-<a class="skip" id="skip" href="#app-main" hidden>Skip to content</a>
+<a class="skip" id="skip" href="#main" hidden>Skip to content</a>
 
-<main id="login" class="login" hidden>
-  <section class="login-card" aria-labelledby="login-h">
-    <div class="login-head"><h1 id="login-h">stt-router</h1></div>
-    <form id="login-form">
-      <label for="login-key">Management key
-        <input id="login-key" type="password" autocomplete="current-password" required>
-      </label>
-      <div class="sub">The key is in the config file as <code>management_key</code>. It is kept only in this browser tab.</div>
-      <div class="err" id="login-err" role="alert"></div>
-      <button class="primary" type="submit">Sign in</button>
-    </form>
-  </section>
+<main id="login" class="login" hidden aria-labelledby="login-h">
+  <form id="login-form">
+    <h1 id="login-h" style="font-size:15px">stt-router</h1>
+    <label for="login-key">Management key
+      <input id="login-key" type="password" autocomplete="current-password" required>
+    </label>
+    <div class="sub">The key is in the config file as <code>management_key</code>. It is kept only in this browser tab.</div>
+    <div class="err" id="login-err" role="alert"></div>
+    <button class="primary" type="submit">Sign in</button>
+  </form>
 </main>
 
-<div id="app" hidden>
-  <header class="side" id="side">
-    <div class="brand"><b>stt-router</b><span class="sub" id="side-version"></span></div>
-    <span id="health" class="sub"></span>
-    <button type="button" class="ib" id="nav-toggle" aria-expanded="false" aria-controls="side-panel" aria-label="Sections and status" title="Sections and status"><svg class="ic" aria-hidden="true"><use href="#i-menu"></use></svg></button>
-    <div class="side-panel" id="side-panel">
-      <nav aria-label="Sections" id="side-nav"><ul>
-        <li><a href="#h-totals">Totals</a></li>
-        <li><a href="#h-routing">Routing</a></li>
-        <li><a href="#h-accounts">Accounts <span class="nav-st" id="nav-accounts"></span></a></li>
-        <li><a href="#h-models">Models</a></li>
-        <li><a href="#h-keys">Client keys</a></li>
-        <li><a href="#h-log">Request log <span class="nav-st bad" id="nav-log"></span></a></li>
-      </ul></nav>
-      <div class="side-status">
-        <span id="fresh" class="fresh"></span>
-        <label class="check" for="auto"><input type="checkbox" id="auto" checked> Auto refresh</label>
-      </div>
-      <div class="side-foot" id="app-menu-slot"></div>
-    </div>
+<div id="app" class="app" hidden>
+  <header class="top">
+    <b>stt-router</b><span class="where" id="top-where"></span><span class="count" id="top-count"></span>
+    <span class="grow"></span>
+    <button type="button" class="icon" id="menu-btn" aria-expanded="false" aria-controls="side" aria-label="Open menu"><svg class="i" aria-hidden="true"><use href="#i-menu"></use></svg></button>
   </header>
-  <main id="app-main" tabindex="-1">
-    <h1 class="sr-only">stt-router dashboard</h1>
-    <div id="offline-alert" role="alert" class="sr-only"></div>
-    <section aria-labelledby="h-totals">
-      <div class="tot-head">
-        <h2 id="h-totals" tabindex="-1">Totals</h2>
+  <aside class="side" id="side">
+    <div class="brand"><b>stt-router</b><span class="mono muted" id="ver"></span></div>
+    <nav class="nav" aria-label="Pages">
+      <a href="#problems"><svg class="i" aria-hidden="true"><use href="#i-alert"></use></svg><span>Problems</span><span class="count" id="nav-count"></span></a>
+      <a href="#chains"><svg class="i" aria-hidden="true"><use href="#i-chains"></use></svg><span>Chains</span></a>
+      <a href="#log"><svg class="i" aria-hidden="true"><use href="#i-log"></use></svg><span>Log</span></a>
+      <span class="nav-label">Setup</span>
+      <a href="#accounts"><svg class="i" aria-hidden="true"><use href="#i-key"></use></svg><span>Accounts</span></a>
+      <a href="#keys"><svg class="i" aria-hidden="true"><use href="#i-laptop"></use></svg><span>Client keys</span></a>
+    </nav>
+    <div class="side-foot">
+      <span class="lbl">Base URL</span>
+      <div class="copyline"><code id="base-url"></code>
+        <button type="button" class="icon" id="copy-base" aria-label="Copy base URL"><svg class="i" aria-hidden="true"><use href="#i-copy"></use></svg></button>
       </div>
-      <table class="tot" aria-labelledby="h-totals">
-        <thead>
-          <tr>
-            <th scope="col" colspan="2"><span class="sr-only">Kind and period</span></th>
-            <th scope="col">Requests</th>
-            <th scope="col">Audio</th>
-            <th scope="col">OK</th>
-            <th scope="col">Latency</th>
-          </tr>
-        </thead>
-        <tbody id="tot-speech"></tbody>
-        <tbody id="tot-chat"></tbody>
-      </table>
-      <div class="sh-sub">Latency: average over the requests sent upstream.</div>
+    </div>
+  </aside>
+
+  <main id="main" tabindex="-1">
+    
+    <section data-page="problems" aria-labelledby="verdict">
+      <div class="head"><h1 id="verdict" tabindex="-1"></h1><span class="muted num" id="asof"></span></div>
+      <div id="prob-body"></div>
     </section>
 
-    <section aria-labelledby="h-routing" class="anchor">
-      <div class="sh">
-        <h2 id="h-routing" tabindex="-1">Routing</h2>
-        <span class="sp"></span>
-        <label class="inline" for="route-model">Model <select id="route-model"></select></label>
-        <button type="button" class="add" id="add-step"><svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg>Add step</button>
+    <section data-page="chains" aria-labelledby="h-chains" hidden>
+      <div class="head">
+        <h1 id="h-chains" tabindex="-1">Chains</h1><span class="muted">Steps run top to bottom.</span><span class="grow"></span>
+        <button type="button" class="quiet" id="add-model"><svg class="i" aria-hidden="true"><use href="#i-plus"></use></svg>Add model</button>
       </div>
-      <div class="sh-sub stale" hidden></div>
-      <div class="sh-sub" id="route-kind"></div>
-      <div class="flow" id="routing-flow"></div>
-      <details class="sh-sub legend-box" id="legend" hidden><summary>Legend</summary><div class="legend" id="legend-items"></div></details>
+      <div id="chains"></div>
     </section>
 
-    <section aria-labelledby="h-accounts">
-      <div class="sh"><h2 id="h-accounts" tabindex="-1">Accounts <span class="cnt" id="n-accounts"></span></h2></div>
-      <div class="sh-sub stale" hidden></div>
-      <div class="sh-sub">Req: speech requests of the account. Chat requests count per upstream model, on the indented rows; a provider that serves only chat shows their sum on the account row.</div>
-      <div id="groups"></div>
-    </section>
-
-    <section aria-labelledby="h-models">
-      <div class="sh">
-        <h2 id="h-models" tabindex="-1">Models <span class="cnt" id="n-models"></span></h2>
-        <span class="sp"></span>
-        <button type="button" class="add" id="add-model"><svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg>Add model</button>
-      </div>
-      <div class="table-wrap" role="region" aria-label="Models table" tabindex="0"><table class="tbl" aria-labelledby="h-models">
-        <thead><tr><th scope="col">Model</th><th scope="col">Chain (steps tried in order)</th><th scope="col" class="act" aria-label="Actions"></th></tr></thead>
-        <tbody id="models"></tbody>
-      </table></div>
-    </section>
-
-    <section aria-labelledby="h-keys">
-      <div class="sh">
-        <h2 id="h-keys" tabindex="-1">Client keys <span class="cnt" id="n-keys"></span></h2>
-        <span class="sp"></span>
-        <button type="button" class="add" id="add-key"><svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg>Add key</button>
-      </div>
-      <div class="sh-sub" id="auth-note"></div>
-      <div class="sh-sub">Base URL for clients: <code class="mono" id="base-url"></code> <button type="button" id="copy-base">Copy</button></div>
-      <div class="table-wrap" role="region" aria-label="Client keys table" tabindex="0"><table class="tbl" aria-labelledby="h-keys">
-        <thead><tr><th scope="col">Name</th><th scope="col">Key</th><th scope="col" class="act" aria-label="Actions"></th></tr></thead>
-        <tbody id="keys"></tbody>
-      </table></div>
-    </section>
-
-    <section aria-labelledby="h-log">
-      <div class="sh">
-        <h2 id="h-log" tabindex="-1">Request log</h2>
-        <span class="sub" id="log-count"></span>
-      </div>
+    <section data-page="log" aria-labelledby="h-log" hidden>
+      <div class="head"><h1 id="h-log" tabindex="-1">Log</h1><span class="muted num" id="log-count"></span></div>
       <div class="filters">
-        <label class="check" for="log-filter"><span class="sr-only">Filter</span>
-          <input id="log-filter" type="search" placeholder="Filter: model, account, error...">
-        </label>
-        <select id="log-status" aria-label="Status filter">
-          <option value="all">All</option>
-          <option value="ok">Success</option>
-          <option value="err">Errors</option>
-        </select>
+        <div class="seg" role="group" aria-label="Show" id="log-seg">
+          <button type="button" data-f="all" aria-pressed="true">All <span class="n"></span></button>
+          <button type="button" data-f="failed" aria-pressed="false">Failed <span class="n"></span></button>
+          <button type="button" data-f="retried" aria-pressed="false">Retried <span class="n"></span></button>
+        </div>
+        <label class="search"><svg class="i" aria-hidden="true"><use href="#i-search"></use></svg>
+          <input id="log-q" type="search" placeholder="Model, account or client" aria-label="Filter the log"></label>
       </div>
-      <div class="table-wrap" role="region" aria-label="Request log table" tabindex="0" style="max-height: 560px"><table class="tbl" aria-labelledby="h-log">
+      <div class="log-wrap"><table class="log" aria-labelledby="h-log">
         <thead><tr>
-          <th scope="col">Time</th><th scope="col" class="wide-col">Client</th><th scope="col">Model</th>
-          <th scope="col" class="wide-col">Route</th><th scope="col" class="wide-col num">Audio</th>
-          <th scope="col" class="wide-col num">Upload</th><th scope="col" class="wide-col num">Latency</th><th scope="col" class="wide-col num">Tries</th>
-          <th scope="col">Status</th><th scope="col">Error</th>
+          <th scope="col">Time</th><th scope="col" class="wide">Client</th><th scope="col">Model</th><th scope="col">Served by</th>
+          <th scope="col">Result</th><th scope="col" class="num wide">Latency</th>
         </tr></thead>
         <tbody id="log"></tbody>
       </table></div>
+    </section>
+
+    <section data-page="accounts" aria-labelledby="h-accounts" hidden>
+      <div class="head"><h1 id="h-accounts" tabindex="-1">Accounts</h1><span class="muted">One API key per account. Keys show only their last 4 characters.</span></div>
+      <div id="groups"></div>
+    </section>
+
+    <section data-page="keys" aria-labelledby="h-keys" hidden>
+      <div class="head">
+        <h1 id="h-keys" tabindex="-1">Client keys</h1><span class="muted" id="auth-note"></span><span class="grow"></span>
+        <button type="button" class="primary" id="add-key">Add client key</button>
+      </div>
+      <ul class="rows" id="keys" aria-labelledby="h-keys"></ul>
     </section>
   </main>
 </div>
@@ -434,7 +558,7 @@ details.adv[open] > summary { margin-bottom: 12px; }
     <h2 id="account-title">Account</h2>
     <div class="row">
       <label for="a-name">Name <input id="a-name" required pattern="[^/]+" autocomplete="off"></label>
-      <label for="a-key">API key <input id="a-key" type="password" autocomplete="off" placeholder="Paste the key, or env:NAME to read it from the router environment"></label>
+      <label for="a-key">API key <input id="a-key" type="password" autocomplete="off" placeholder="Paste the key, or env:NAME"></label>
     </div>
     <div class="sub" id="a-key-note"></div>
     <label class="check" for="a-enabled"><input type="checkbox" id="a-enabled" checked> Enabled</label>
@@ -450,16 +574,16 @@ details.adv[open] > summary { margin-bottom: 12px; }
       </div>
     </details>
     <div class="err" id="a-err" role="alert"></div>
-    <div class="foot"><button type="button" data-close>Cancel</button><button class="primary" type="submit">Save</button></div>
+    <div class="foot"><button type="button" class="quiet" id="a-delete">Delete account</button><span class="grow"></span><button type="button" data-close>Cancel</button><button class="primary" type="submit">Save</button></div>
   </form>
 </dialog>
 
 <dialog id="model-dlg" aria-labelledby="model-title">
   <form method="dialog" id="model-form">
-    <h2 id="model-title">Model</h2>
+    <h2 id="model-title">Add model</h2>
     <label for="m-name">Model name (clients send it) <input id="m-name" required autocomplete="off"></label>
     <fieldset style="border:0;padding:0;margin:0;display:grid;gap:6px">
-      <legend class="mu" style="font-size:12px;margin-bottom:4px">Steps, tried in order</legend>
+      <legend class="muted" style="font-size:12px;margin-bottom:4px">Steps, tried in order</legend>
       <div id="m-targets" style="display:grid;gap:12px"></div>
       <div><button type="button" id="m-add">Add step</button></div>
     </fieldset>
@@ -486,26 +610,27 @@ details.adv[open] > summary { margin-bottom: 12px; }
 <dialog id="step-dlg" aria-labelledby="step-title">
   <form method="dialog" id="step-form">
     <h2 id="step-title">Add step</h2>
+    <div class="sub">The new step goes last. Move it up on Chains.</div>
     <div class="row">
-      <label for="s-provider"><span>Provider <span class="chip" id="s-type" hidden></span></span> <select id="s-provider" required></select></label>
-      <label for="s-model">Upstream model <input id="s-model" required autocomplete="off" placeholder="upstream model" list="s-models"></label>
+      <label for="s-provider">Provider <select id="s-provider" required></select></label>
+      <label for="s-model">Upstream model <input id="s-model" class="mono" required autocomplete="off" placeholder="upstream model" list="s-models"></label>
       <datalist id="s-models"></datalist>
     </div>
     <div id="s-params"></div>
     <div class="err" id="s-err" role="alert"></div>
-    <div class="foot"><button type="button" data-close>Cancel</button><button class="primary" type="submit" id="s-save">Add</button></div>
+    <div class="foot"><button type="button" data-close>Cancel</button><button class="primary" type="submit">Add</button></div>
   </form>
 </dialog>
 
-<div id="toast"><div id="toast-ok" role="status"></div><div id="toast-bad"></div></div>
+<div id="toast" role="status"></div>
 
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
 const KEY = "stt-router-mgmt-key";
 const SVG_NS = "http://www.w3.org/2000/svg";
-let state = null, logs = [], skew = 0, timer = null;
-let loadedAt = 0, offlineSince = 0; // times of the last good load and of the first failed one since
+const HOUR = 3600e3; // the window of the log that a problem counts
+let state = null, logs = [], timer = null, stale = false, problemList = [], routeSaving = false, logFilter = "all";
 
 function el(tag, attrs, ...children) {
   const e = document.createElement(tag);
@@ -521,7 +646,7 @@ function el(tag, attrs, ...children) {
 
 function icon(name) {
   const s = document.createElementNS(SVG_NS, "svg");
-  s.setAttribute("class", "ic");
+  s.setAttribute("class", "i");
   s.setAttribute("aria-hidden", "true");
   const u = document.createElementNS(SVG_NS, "use");
   u.setAttribute("href", "#i-" + name);
@@ -529,18 +654,21 @@ function icon(name) {
   return s;
 }
 
-// toast shows a message. A success goes away after 5 s; an error stays until it is closed, so it is not lost.
-// Never put a key value in a message.
+const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+
+// toast shows one message in the status region; a new one replaces it. A success goes away after 5 s; an
+// error stays until it is closed or replaced. Never put a key value in a message.
 function toast(msg, kind) {
-  if (kind !== "bad") {
-    const t = el("div", { class: "toast " + (kind || "") }, el("span", {}, msg));
-    $("toast-ok").append(t);
-    setTimeout(() => t.remove(), 5000);
-    return;
-  }
-  const t = el("div", { class: "toast bad", role: "alert" }, el("span", {}, msg),
-    el("button", { type: "button", class: "ib", "aria-label": "Close message", title: "Close", onclick: () => t.remove() }, icon("x")));
-  $("toast-bad").append(t);
+  const t = el("div", { class: "toast" }, kind === "bad" ? el("span", { class: "st bad", "aria-hidden": "true" }) : null, el("span", {}, msg));
+  if (kind === "bad") t.append(el("button", { type: "button", class: "icon", "aria-label": "Close message", onclick: () => t.remove() }, icon("x")));
+  else setTimeout(() => t.remove(), 5000);
+  $("toast").replaceChildren(t);
+}
+// announce tells a screen reader of a change, through the same status region, with no visible toast.
+function announce(msg) {
+  const t = el("span", { class: "sr-only" }, msg);
+  $("toast").append(t);
+  setTimeout(() => t.remove(), 5000);
 }
 
 async function api(method, path, body) {
@@ -556,327 +684,343 @@ async function api(method, path, body) {
 
 // Formatting
 const nf = new Intl.NumberFormat();
-function dur(sec) {
-  sec = Math.max(0, Math.round(sec));
-  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
-  if (h) return h + "h " + String(m).padStart(2, "0") + "m";
-  if (m) return m + "m " + String(s).padStart(2, "0") + "s";
-  return s + "s";
-}
-function bytes(n) {
-  if (n < 1024) return n + " B";
-  if (n < 1 << 20) return (n / 1024).toFixed(1) + " KB";
-  if (n < 1 << 30) return (n / 1048576).toFixed(1) + " MB";
-  return (n / 1073741824).toFixed(2) + " GB";
-}
-function shortAgo(iso) {
-  if (!iso) return "never";
-  const s = Math.max(0, (Date.now() + skew - Date.parse(iso)) / 1000);
-  if (s < 60) return s < 5 ? "now" : Math.floor(s) + "s";
-  if (s < 3600) return Math.floor(s / 60) + "m";
-  if (s < 86400) return Math.floor(s / 3600) + "h " + String(Math.floor(s % 3600 / 60)).padStart(2, "0") + "m";
-  return Math.floor(s / 86400) + "d";
-}
-const agoLong = (iso) => { const a = shortAgo(iso); return a === "now" ? "just now" : a + " ago"; };
-function time(iso) {
+const plural = (n, word) => nf.format(n) + " " + word + (n === 1 ? "" : "s");
+const hm = (iso) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const hms = (iso) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" });
+// at is a clock time, with the date when it is not the day of the data.
+function at(iso) {
   const d = new Date(iso);
-  const sameDay = new Date().toDateString() === d.toDateString();
-  return sameDay ? d.toLocaleTimeString() : d.toLocaleString();
+  return d.toDateString() === new Date(state.now).toDateString() ? hm(iso) : d.toLocaleDateString([], { month: "short", day: "numeric" }) + ", " + hm(iso);
+}
+function httpWords(err) {
+  const m = /^HTTP (\d+): (.*)$/s.exec(err || "");
+  return m ? "HTTP " + m[1] + " (" + m[2] + ")" : err || "an error";
 }
 
-// Menus
-let openMenu = null, dragStep = null, routeSaving = false;
+// State
+const provider = (name) => state.providers.find((p) => p.name === name);
+const ready = (a) => a.state === "ready";
+// masked writes a key mask in one form: "…" and the last 4 characters, or "env:NAME". The server sends
+// "****" for a key too short to show any of it.
+const masked = (k) => k === "****" ? "…" : k.replace(/^\.\.\./, "…");
 
-function closeMenu(refocus) {
-  if (!openMenu) return;
-  const { trigger, list } = openMenu;
-  list.hidden = true; trigger.setAttribute("aria-expanded", "false");
-  openMenu = null;
-  if (refocus) trigger.focus();
+// accountFor is account a of provider p as it serves a step of kind. A chat step has a state of its own
+// for each upstream model (the chat rows); the key is the same, so an invalid key with no chat row counts.
+function accountFor(p, a, kind, model) {
+  if (!a.enabled) return { ...a, state: "disabled" };
+  if (kind !== "chat") return a;
+  const c = p.chat.find((r) => r.account === a.name && r.model === model);
+  if (!c) return a.state === "invalid" ? a : { ...a, state: "ready", cooldown_until: undefined };
+  return { ...a, state: c.invalid ? "invalid" : c.cooldown_until ? "cooldown" : "ready", cooldown_until: c.cooldown_until,
+    last_error: c.last_error, last_error_at: c.last_error_at };
+}
+const stepAccounts = (t, kind) => {
+  const p = provider(t.provider);
+  return p ? p.accounts.map((a) => ({ ...accountFor(p, a, kind, t.model), group: p.name })) : [];
+};
+
+// problems lists what needs the owner, worst first: a model that no step can serve now, a model whose
+// clients got errors in the last hour, and an invalid key. A cooldown that ends by itself while the
+// model still serves is not a problem; Chains and Accounts show it.
+function problems() {
+  const now = Date.parse(state.now), out = [], covered = new Set();
+  const recent = logs.filter((l) => now - Date.parse(l.time) < HOUR);
+  for (const m of state.models) {
+    const accs = m.targets.flatMap((t) => stepAccounts(t, m.kind));
+    const sent = recent.filter((l) => l.model === m.name), failed = sent.filter((l) => l.status !== 200);
+    const seeLog = { label: "See failed requests", name: "See failed requests for " + m.name, run: () => showLog(m.name) };
+    const counted = failed.length ? " " + failed.length + " of " + plural(sent.length, "request") + " failed in the last hour." : "";
+    const base = { kind: m.kind, model: m.name, tone: "bad", since: failed.length ? failed[0].time : null };
+    const addFallback = { label: "Add fallback step", name: "Add fallback step to " + m.name, owner: true, run: () => openStep(m) };
+    if (!accs.some(ready)) {
+      for (const a of accs) covered.add(a.group + "/" + a.name);
+      const on = accs.filter((a) => a.state !== "disabled");
+      const cool = on.filter((a) => a.state === "cooldown").sort((x, y) => Date.parse(x.cooldown_until) - Date.parse(y.cooldown_until))[0];
+      const bad = on.find((a) => a.state === "invalid");
+      const p = { ...base, id: "down:" + m.name, sev: 0, word: "Down", more: failed.length ? seeLog : null,
+        then: "Clients that ask for " + m.name + " get HTTP " + (on.length ? "429" : "503") + "." + counted };
+      if (!accs.length) {
+        p.say = m.name + " has no account.";
+        if (provider(m.targets[0].provider)) p.fix = { label: "Add account", name: "Add account to " + m.targets[0].provider, owner: true, run: () => openAccount(m.targets[0].provider, null) };
+      } else if (!on.length) {
+        p.say = m.name + " cannot serve: every account of its steps is disabled.";
+        p.fix = { label: "Enable " + accs[0].name, name: "Enable " + accs[0].name, owner: true, run: () => toggle(accs[0].group, accs[0]) };
+      } else if (cool) {
+        p.say = m.name + " cannot serve: " + cool.name + " is cooling down after " + httpWords(cool.last_error) + ".";
+        // A cooldown that ends within a minute needs no Reset.
+        if (Date.parse(cool.cooldown_until) - now < 60e3) p.word = "Cooling, ends soon";
+        else {
+          p.at = " until " + at(cool.cooldown_until);
+          p.fix = { label: "Reset cooldown", name: "Reset cooldown of " + cool.name, run: () => resetAccount(cool.group, cool) };
+        }
+      } else {
+        p.say = m.name + " cannot serve: the key of " + bad.name + " is invalid.";
+        p.fix = replaceKey(bad.group, bad);
+      }
+      out.push(p);
+    } else if (failed.length) {
+      const last = failed[failed.length - 1], one = m.targets.length === 1;
+      const hop = (last.tried || []).filter((h) => h.outcome === "error" || h.outcome === "timeout").pop();
+      const cause = hop ? hop.account + (hop.outcome === "timeout" ? " timed out" : " answered " + httpWords(hop.error)) : "no account was free";
+      out.push({ ...base, id: "failed:" + m.name, sev: 1, word: "Last failed", at: " " + at(last.time),
+        say: m.name + ":" + counted,
+        then: cause[0].toUpperCase() + cause.slice(1) + (one ? ", and " + m.name + " has no other step." : ", and no other step could serve it."),
+        fix: one ? addFallback : seeLog, more: one ? seeLog : null });
+    }
+  }
+  for (const p of state.providers) for (const a of p.accounts) {
+    if (!a.enabled || covered.has(p.name + "/" + a.name)) continue;
+    const chatBad = p.chat.find((c) => c.account === a.name && c.invalid);
+    if (a.state !== "invalid" && !chatBad) continue;
+    const err = a.state === "invalid" ? a : chatBad;
+    const others = p.accounts.filter((x) => x !== a && x.enabled && ready(x)).map((x) => x.name);
+    out.push({ id: "invalid:" + p.name + "/" + a.name, sev: 2, tone: "bad", word: "Invalid", since: err.last_error_at, at: " since " + at(err.last_error_at),
+      say: "The key of " + a.name + " is invalid: " + httpWords(err.last_error) + ".",
+      then: others.length ? others.join(", ") + (others.length === 1 ? " serves " : " serve ") + p.name + " meanwhile." : "No other " + p.name + " account, so chains skip the " + p.name + " steps.",
+      fix: replaceKey(p.name, a) });
+  }
+  const t = (iso) => iso ? Date.parse(iso) : 0;
+  return out.sort((x, y) => x.sev - y.sev || t(x.since) - t(y.since));
+}
+const replaceKey = (group, a) => ({ label: "Replace key", name: "Replace key of " + a.name, owner: true, run: () => openAccount(group, a, true) });
+
+// laneModel is the model that stands for a kind: the one with the longest chain.
+function laneModel(kind) {
+  const ms = state.models.filter((m) => m.kind === kind);
+  return ms.length ? ms.reduce((x, y) => y.targets.length > x.targets.length ? y : x) : null;
 }
 
-function positionMenu(trigger, list) {
-  const r = trigger.getBoundingClientRect();
-  const w = list.offsetWidth, h = list.offsetHeight;
-  const { clientWidth: width, clientHeight: height } = document.documentElement;
-  const below = r.bottom + 4, above = r.top - h - 4;
-  list.style.left = Math.max(6, Math.min(width - w - 6, r.right - w)) + "px";
-  list.style.top = Math.max(6, Math.min(height - h - 6, below + h > height - 6 && above >= 6 ? above : below)) + "px";
+// lanes is one row per kind: its lane model and the account that serves its next request.
+function lanes() {
+  return [["speech", "Speech"], ["chat", "Cleanup"]].map(([kind, word]) => {
+    const m = laneModel(kind);
+    if (!m) return null;
+    const steps = m.targets.map((t, i) => ({ t, i, accs: stepAccounts(t, kind) }));
+    const s = steps.find((x) => x.accs.some(ready));
+    let acct = null;
+    if (s) {
+      const p = provider(s.t.provider), next = kind === "chat" ? p.chat_next[s.t.model] : p.next;
+      acct = s.accs.some((a) => a.name === next && ready(a)) ? next : s.accs.find(ready).name;
+    }
+    const ok = logs.findLast((l) => l.model === m.name && l.status === 200);
+    return { word, model: m.name, steps: m.targets.length, step: s ? s.i + 1 : 0, acct, ok: ok ? ok.time : null };
+  }).filter(Boolean);
 }
 
-// menu builds a popup menu on trigger (defaults to an icon "..." button); run gets the trigger.
-function menu(label, items, fk, opts) {
-  const o = opts || {};
-  const trigger = o.trigger || el("button", { type: "button", class: "ib", "aria-label": label, title: label }, icon("more"));
-  trigger.setAttribute("aria-haspopup", "menu");
-  trigger.setAttribute("aria-expanded", "false");
-  if (fk) trigger.setAttribute("data-fk", fk);
-  const list = el("div", { class: "menu", role: "menu", "aria-label": label, "aria-describedby": o.metaId, hidden: true },
-    o.meta ? el("div", { class: "menu-meta", id: o.metaId || null }, o.meta) : null,
-    items.map((it) => el("button", { type: "button", role: "menuitem", tabindex: "-1", disabled: it.disabled, title: it.title,
-      class: it.danger ? "danger" : null,
-      onclick: () => { closeMenu(true); it.run(trigger); } },
-      it.icon ? icon(it.icon) : null,
-      el("span", {}, it.text),
-      it.rightId ? el("span", { class: "m-right", id: it.rightId }) : null)));
-  return el("div", { class: "menu-wrap" }, trigger, list);
+const hasAccounts = () => state.providers.some((p) => p.accounts.length);
+
+// verdict is the page head. Each kind speaks for its lane model, as Now serving does; another model of
+// that kind that is down or failed in the last hour gets its own short sentence.
+function verdict() {
+  if (stale) return "The router does not answer.";
+  if (!hasAccounts()) return "No accounts yet.";
+  const kinds = [["speech", "Speech"], ["chat", "Cleanup"]].filter(([k]) => laneModel(k));
+  if (!kinds.length) return "No models yet.";
+  const says = (p) => p.id.startsWith("down:") ? " is down." : " had failures.";
+  const parts = kinds.map(([k, word]) => {
+    const lane = laneModel(k).name, probs = problemList.filter((p) => p.kind === k);
+    const own = probs.find((p) => p.model === lane);
+    return { word, ok: !probs.length, text: word + (own ? says(own) : " works.") + probs.filter((p) => p !== own).map((p) => " " + p.model + says(p)).join("") };
+  });
+  if (parts.every((x) => x.ok)) return parts.length > 1 ? "Speech and cleanup work." : parts[0].word + " works.";
+  return parts.map((x) => x.text).join(" ");
 }
 
-// showMenu opens the menu of trigger and focuses its first item, or its last one.
-function showMenu(trigger, last) {
-  closeMenu(false);
-  const list = trigger.nextElementSibling;
-  list.hidden = false; trigger.setAttribute("aria-expanded", "true");
-  positionMenu(trigger, list);
-  openMenu = { trigger, list };
-  const btns = list.querySelectorAll("button:not(:disabled)");
-  btns[last ? btns.length - 1 : 0]?.focus({ preventScroll: true });
+// paintHead writes the verdict, the time of the data and the counts; while the data is stale its fixes and
+// Now serving are hidden. It writes only a change, and a change of the verdict is announced once.
+function paintHead() {
+  if (!state) return;
+  const text = verdict(), h = $("verdict");
+  if (h.textContent !== text) { if (h.textContent) announce(text); h.textContent = text; }
+  const n = problemList.length;
+  setText($("asof"), (n ? plural(n, "problem") + ", as of " : "As of ") + hms(state.now));
+  const body = $("prob-body");
+  if (body.dataset.stale !== String(stale)) {
+    body.dataset.stale = stale;
+    for (const x of body.querySelectorAll("button, section")) x.hidden = stale;
+  }
+  setText($("nav-count"), n ? String(n) : "");
+  setText($("top-count"), n && pageId() !== "problems" ? plural(n, "problem") : "");
 }
-document.addEventListener("click", (e) => {
-  const trigger = e.target.closest(".menu-wrap > button");
-  if (!trigger) {
-    if (openMenu && !openMenu.list.contains(e.target)) closeMenu(false);
+
+// focusFk focuses the control with the data-fk key, else the heading of the page: a stable place after a rebuild.
+function focusFk(fk) {
+  const f = fk && document.querySelector('[data-fk="' + CSS.escape(fk) + '"]');
+  (f && !f.disabled ? f : pageHeading()).focus();
+}
+
+// section rebuilds a box only when its data changed, so an idle page changes nothing. A rebuild would
+// drop keyboard focus, so on a timed refresh a box that holds focus waits for the next one.
+const built = {};
+function section(id, data, build, byUser) {
+  const json = JSON.stringify(data), box = $(id);
+  if (json === built[id]) return;
+  const had = box.contains(document.activeElement);
+  if (had && !byUser) return;
+  const fk = had && document.activeElement.dataset.fk;
+  if (build() === false) return;
+  built[id] = json;
+  if (had && !box.contains(document.activeElement)) focusFk(fk);
+}
+
+const paintLog = (byUser) => section("log", [logs, logFilter, $("log-q").value], renderLog, byUser);
+function render(byUser) {
+  setText($("ver"), state.version);
+  setText($("base-url"), location.origin + "/v1");
+  problemList = hasAccounts() ? problems() : [];
+  // The run functions of the fixes drop out of the JSON; the words stay.
+  section("prob-body", [problemList, lanes(), hasAccounts(), state.now.slice(0, 10)], renderProblems, byUser);
+  section("chains", [state.models, state.providers], renderChains, byUser);
+  section("groups", state.providers, renderAccounts, byUser);
+  section("keys", [state.client_keys, state.client_auth, state.keyless_loopback], renderKeys, byUser);
+  paintLog(byUser);
+  paintHead();
+}
+
+// action is a button with a full accessible name, so repeated buttons differ.
+const action = (text, name, fk, run, cls) => el("button", { type: "button", class: cls || "quiet", "aria-label": name, "data-fk": fk, onclick: (e) => run(e.currentTarget) }, text);
+
+function renderProblems() {
+  if (!hasAccounts()) {
+    $("prob-body").replaceChildren(el("div", { class: "firstrun" }, state.providers.length
+      ? ["Add an API key for a provider to start.", el("button", { type: "button", class: "primary", onclick: () => { location.hash = "#accounts"; } }, "Add account")]
+      : "Add a provider under \"providers\" in the config file to start."));
     return;
   }
-  if (openMenu && openMenu.trigger === trigger) closeMenu(false);
-  else showMenu(trigger, false);
-});
-document.addEventListener("keydown", (e) => {
-  const trigger = e.target.closest && e.target.closest(".menu-wrap > button");
-  if (!openMenu && trigger && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
-    e.preventDefault(); showMenu(trigger, e.key === "ArrowUp"); return;
-  }
-  if (!openMenu || !openMenu.trigger.parentNode.contains(e.target)) return;
-  const btns = [...openMenu.list.querySelectorAll("button:not(:disabled)")];
-  const i = btns.indexOf(document.activeElement);
-  let next = -1;
-  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-    const down = e.key === "ArrowDown";
-    next = i < 0 ? (down ? 0 : btns.length - 1) : (i + (down ? 1 : -1) + btns.length) % btns.length;
-  } else if (e.key === "Home" && i >= 0) next = 0;
-  else if (e.key === "End" && i >= 0) next = btns.length - 1;
-  else if (e.key === "Escape") { e.preventDefault(); closeMenu(true); }
-  else if (e.key === "Tab") closeMenu(true);
-  if (next >= 0 && btns.length) { e.preventDefault(); btns[next].focus(); }
-});
-document.addEventListener("focusin", (e) => {
-  if (openMenu && !openMenu.trigger.parentNode.contains(e.target)) closeMenu(false);
-});
-function repositionMenu(e) {
-  if (openMenu && !openMenu.list.contains(e.target)) positionMenu(openMenu.trigger, openMenu.list);
-}
-document.addEventListener("scroll", repositionMenu, true);
-window.addEventListener("resize", () => { if (openMenu) positionMenu(openMenu.trigger, openMenu.list); });
-
-// App-level menu at the bottom of the sidebar
-$("app-menu-slot").append(menu("More", [
-  { text: "Refresh now", icon: "rf", rightId: "updated", run: () => load(true).catch((e) => toast(e.message, "bad")) },
-  { text: "Sign out", icon: "out", run: () => showLogin("") },
-], null, { meta: "stt-router", metaId: "meta", trigger: el("button", { type: "button", class: "add" }, icon("more"), "More") }));
-
-// Login
-function showLogin(msg) {
-  closeMenu(false);
-  setDrawer(false, false);
-  sessionStorage.removeItem(KEY);
-  clearInterval(timer); timer = null;
-  $("app").hidden = true; $("login").hidden = false; $("skip").hidden = true;
-  $("login-err").textContent = msg || "";
-  $("login-key").focus();
-}
-$("login-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  sessionStorage.setItem(KEY, $("login-key").value.trim());
-  $("login-key").value = "";
-  try { await load(); start(); $("h-totals").focus(); } catch (_) { /* showLogin already ran */ }
-});
-
-function start() {
-  $("login").hidden = true; $("app").hidden = false; $("skip").hidden = false;
-  clearInterval(timer);
-  timer = setInterval(() => {
-    if ($("auto").checked && !document.hidden && !document.querySelector("dialog[open]")) load().catch(() => {});
-  }, 5000);
+  // Gold only for a fix the owner must make where traffic stops (down or failing), not for an invalid key with a fallback.
+  const gold = problemList.find((p) => p.sev < 2 && p.fix && p.fix.owner);
+  const list = problemList.length ? el("ul", { class: "problems", "aria-label": "Problems, worst first" }, problemList.map((p) => el("li", { class: "prob" },
+    el("span", { class: "st " + p.tone, "aria-hidden": "true" }),
+    el("div", {}, el("div", { class: "say" }, p.say), el("div", { class: "then" }, p.then)),
+    el("div", { class: "when" }, el("span", { class: "w-" + p.tone }, p.word), p.at || ""),
+    el("div", { class: "acts" },
+      p.fix ? action(p.fix.label, p.fix.name, "pf:" + p.id, p.fix.run, p === gold ? "primary" : p.fix.owner ? "fix" : "quiet") : null,
+      p.more ? action(p.more.label, p.more.name, "pm:" + p.id, p.more.run) : null)))) : null;
+  const serving = el("div", { class: "serving" }, lanes().map((l) => el("div", { class: "lane" },
+    el("span", { class: "k" }, l.word),
+    el("span", { class: "mono ink2" }, l.model),
+    icon("arrow"),
+    l.acct ? el("span", { class: "to" }, el("span", { class: "st ready" }, l.acct), el("span", { class: "ink2" }, "step " + l.step + " of " + l.steps))
+      : el("span", { class: "st bad" }, "No step can serve"),
+    el("span", { class: "meta" }, l.ok ? "last ok " + hms(l.ok) : ""))));
+  $("prob-body").replaceChildren(...[list, el("section", { class: "sec", "aria-labelledby": "serving-h" },
+    el("div", { class: "sec-head" }, el("h2", { id: "serving-h" }, "Now serving")), serving)].filter(Boolean));
 }
 
-// load fetches the status and the log. byUser is true after an action of the user: then a table that
-// holds keyboard focus is rebuilt too, and the focus moves to the same control or the section heading.
-async function load(byUser) {
-  let s, l;
+// Chains
+// fitsKind tells if a provider type can serve a chain kind. openai serves both.
+const fitsKind = (p, kind) => p.type === "openai" || (kind === "chat" ? p.type === "anthropic" : p.type !== "anthropic");
+const paramText = (params) => Object.entries(params).map(([k, v]) => k + ": " + (v && typeof v === "object" ? Object.entries(v).map(([a, b]) => a + " " + b).join(", ") : v)).join("; ");
+
+// summary counts the accounts of a step by state, for the chain's kind.
+function summary(t, kind) {
+  const accs = stepAccounts(t, kind), parts = [];
+  if (!accs.length) return [el("span", { class: "st bad" }, "no account")];
+  const n = (st) => accs.filter((a) => a.state === st);
+  if (accs.some(ready)) parts.push(el("span", { class: "st ready" }, accs.filter(ready).length + " ready"));
+  const cool = n("cooldown").sort((a, b) => Date.parse(a.cooldown_until) - Date.parse(b.cooldown_until));
+  if (cool.length) parts.push(el("span", { class: "st cool" }, cool.length + " cooling until " + at(cool[0].cooldown_until)));
+  if (n("invalid").length) parts.push(el("span", { class: "st bad" }, n("invalid").length + " invalid"));
+  if (n("disabled").length) parts.push(el("span", { class: "st off" }, n("disabled").length + " disabled"));
+  return parts;
+}
+
+function renderChains() {
+  if (routeSaving) return false; // a rebuild would show the old order during a save
+  const groups = [["speech", "Speech"], ["chat", "Cleanup"]].map(([kind, title]) => {
+    const ms = state.models.filter((m) => m.kind === kind);
+    return ms.length ? el("section", { class: "sec", "aria-label": title + " chains" }, el("div", { class: "sec-head" }, el("h2", {}, title)), ms.map(chainNode)) : null;
+  }).filter(Boolean);
+  $("chains").replaceChildren(...(groups.length ? groups : [el("p", { class: "empty" }, "No models yet. Use Add model to add one.")]));
+}
+
+function chainNode(m) {
+  const n = m.targets.length;
+  return el("div", { class: "chain" },
+    el("div", { class: "chain-head" }, el("h3", { class: "name" }, m.name),
+      el("button", { type: "button", class: "quiet", "aria-label": "Add step to " + m.name, "data-fk": "ca:" + m.name, onclick: () => openStep(m) }, icon("plus"), "Add step"),
+      action("Delete", "Delete model " + m.name, "cd:" + m.name, () => confirmDelete("model " + m.name, "/api/models/" + encodeURIComponent(m.name),
+        "Clients that send the model name \"" + m.name + "\" get an error after this."))),
+    el("ol", { class: "steps", "aria-label": "Steps of " + m.name }, m.targets.map((t, i) => {
+      const label = "step " + (i + 1) + ", " + t.provider + " " + t.model, fk = "s:" + m.name + ":" + i + ":";
+      return el("li", { class: "step" },
+        el("span", { class: "pos num", "aria-hidden": "true" }, i + 1),
+        el("span", { class: "what" }, el("span", { class: "prov" }, t.provider), el("span", { class: "mono model" }, t.model),
+          t.params ? el("span", { class: "mono params" }, paramText(t.params)) : null),
+        el("span", { class: "accts" }, summary(t, m.kind)),
+        n > 1 ? el("span", { class: "tools" },
+          el("button", { type: "button", class: "icon", "aria-label": "Move " + label + " up", "data-fk": fk + "up", disabled: i === 0, onclick: () => moveStep(m, i, i - 1) }, icon("up")),
+          el("button", { type: "button", class: "icon", "aria-label": "Move " + label + " down", "data-fk": fk + "down", disabled: i === n - 1, onclick: () => moveStep(m, i, i + 1) }, icon("down")),
+          el("button", { type: "button", class: "icon", "aria-label": "Remove " + label, "data-fk": fk + "rm", onclick: () => removeStep(m, i) }, icon("x"))) : null);
+    })));
+}
+
+// moveStep keeps the focus on the pressed arrow, or on the other one when the step reached an end.
+function moveStep(m, from, to) {
+  const targets = m.targets.slice(), [t] = targets.splice(from, 1);
+  targets.splice(to, 0, t);
+  const dir = to < from ? (to === 0 ? "down" : "up") : (to === targets.length - 1 ? "up" : "down");
+  saveTargets(m, targets, t.provider + " " + t.model + " is now step " + (to + 1) + " of " + targets.length + " in " + m.name, "s:" + m.name + ":" + to + ":" + dir);
+}
+
+function removeStep(m, i) {
+  const t = m.targets[i];
+  if (!confirm("Remove step " + (i + 1) + " (" + t.provider + " " + t.model + ") from " + m.name + "? This changes the config file.")) return;
+  saveTargets(m, m.targets.filter((_, k) => k !== i), "Removed " + t.provider + " from " + m.name, "ca:" + m.name);
+}
+
+// saveTargets shows the new order at once and restores the old one if the save fails.
+async function saveTargets(m, targets, okMsg, fk) {
+  const old = m.targets;
+  m.targets = targets;
+  renderChains(); focusFk(fk);
+  routeSaving = true;
   try {
-    [s, l] = await Promise.all([api("GET", "/api/status"), api("GET", "/api/logs")]);
-    // The alert speaks once when the connection comes back, and is empty again after the next load.
-    $("offline-alert").textContent = offlineSince ? "Connection restored" : "";
-    loadedAt = Date.now(); offlineSince = 0;
+    await api("PUT", "/api/models/" + encodeURIComponent(m.name), { targets });
+    announce(okMsg + ".");
   } catch (e) {
-    // The alert speaks once, when the connection is lost; the Totals header keeps the visible state.
-    if (!offlineSince && e.message !== "unauthorized") $("offline-alert").textContent = "The router does not answer. The data is stale.";
-    offlineSince = offlineSince || Date.now();
-    throw e;
-  } finally { paintFresh(); paintStale(); $("app").classList.toggle("offline", Boolean(offlineSince)); }
-  state = s; logs = l.entries || [];
-  skew = Date.parse(s.now) - Date.now();
-  render(byUser);
+    m.targets = old;
+    routeSaving = false;
+    renderChains(); focusFk(fk);
+    if (e.message !== "unauthorized") toast("Not saved: " + e.message, "bad");
+  } finally { routeSaving = false; }
+  load(true).catch(() => {});
 }
 
-// paintFresh shows the age of the data. The 1 s cooldown tick calls it, so it needs no timer of its own.
-function paintFresh() {
-  const f = $("fresh");
-  if (offlineSince) {
-    f.className = "fresh bad";
-    f.textContent = "Offline since " + new Date(offlineSince).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ", data is stale";
-  } else if (loadedAt) {
-    const sec = Math.floor((Date.now() - loadedAt) / 1000);
-    const paused = !$("auto").checked ? "auto refresh off" : document.querySelector("dialog[open]") ? "dialog open" : "";
-    f.className = "fresh";
-    f.textContent = "Updated " + (sec < 60 ? sec + " s" : Math.floor(sec / 60) + " min") + " ago" + (paused ? " · paused: " + paused : "");
-  }
+// Accounts
+const acctPath = (g, n) => "/api/providers/" + encodeURIComponent(g) + "/accounts/" + encodeURIComponent(n);
+
+function renderAccounts() {
+  if (!state.providers.length) { $("groups").replaceChildren(el("p", { class: "empty" }, "No providers yet. Add one under \"providers\" in the config file.")); return; }
+  $("groups").replaceChildren(...state.providers.map((p, i) => el("section", { class: "sec", "aria-labelledby": "g-" + i },
+    el("div", { class: "sec-head" }, el("h2", { id: "g-" + i }, p.name), el("span", { class: "muted" }, p.type), el("span", { class: "grow" }),
+      el("button", { type: "button", class: "quiet", "aria-label": "Add account to " + p.name, "data-fk": "ga:" + p.name, onclick: () => openAccount(p.name, null) }, icon("plus"), "Add account")),
+    p.accounts.length ? el("ul", { class: "rows" },
+      el("li", { class: "r acct th", "aria-hidden": "true" }, ["State", "Account", "Key", "Last used", ""].map((h) => el("span", {}, h))),
+      p.accounts.map((a) => accountRow(p, a))) : el("p", { class: "empty" }, "No accounts yet."))));
 }
 
-// paintStale shows the stale line over Routing and Accounts. It writes only on a change, so an idle page has no DOM change.
-function paintStale() {
-  const text = offlineSince ? "Offline since " + new Date(offlineSince).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ": data below is stale" : "";
-  for (const line of document.querySelectorAll(".stale")) if (line.textContent !== text) { line.textContent = text; line.hidden = !text; }
-}
-
-// focusFk focuses the control with the data-fk key, else the heading: a stable place after a rebuild.
-function focusFk(fk, headingId) {
-  const f = fk && document.querySelector('[data-fk="' + CSS.escape(fk) + '"]');
-  (f || $(headingId)).focus();
-}
-
-const built = {}; // for each section, the JSON of the data of its last build
-function render(byUser) {
-  $("meta").textContent = "v" + state.version + " · " + state.listen;
-  $("updated").textContent = new Date().toLocaleTimeString();
-  const version = "v" + state.version;
-  if ($("side-version").textContent !== version) $("side-version").textContent = version;
-  // A section whose data did not change is not rebuilt. A rebuild would drop keyboard focus, so on a timed
-  // refresh a table that holds focus waits for the next one.
-  const section = (id, data, build, headingId) => {
-    const json = JSON.stringify(data);
-    if (json === built[id]) return;
-    const box = headingId && $(id), had = box && box.contains(document.activeElement);
-    if ((had && !byUser) || (box && openMenu && box.contains(openMenu.trigger))) return;
-    const fk = had && document.activeElement.dataset.fk;
-    if (build() === false) return;
-    built[id] = json;
-    if (had && !box.contains(document.activeElement)) focusFk(fk, headingId);
-  };
-  section("totals", [state.totals, state.totals_chat], renderTotals);
-  section("health", health(), paintHealth);
-  const failed = logs.filter((l) => l.status !== 200).length;
-  section("nav-log", failed, () => $("nav-log").replaceChildren(...(failed ? [nf.format(failed), el("span", { class: "sr-only" }, failed === 1 ? " failed request" : " failed requests")] : [])));
-  section("routing", [sessionStorage.getItem(ROUTE_KEY), state.models, state.providers], () => renderRouting());
-  section("groups", [state.providers, state.models], renderGroups, "h-accounts");
-  section("models", state.models, renderModels, "h-models");
-  section("keys", [state.client_keys, state.client_auth, state.keyless_loopback], renderKeys, "h-keys");
-  section("log", [logs, $("log-filter").value, $("log-status").value], renderLog, "h-log");
-}
-
-function renderTotals() {
-  for (const kind of ["speech", "chat"]) {
-    const rows = ["today", "all"].map((period, i) => {
-      const t = state.totals[period], ch = state.totals_chat[period];
-      // The server counts chat apart; speech is the rest. Chat from before that split counts as speech.
-      const c = kind === "chat" ? ch : { requests: t.requests - ch.requests, success: t.success - ch.success,
-        audio_seconds: t.audio_seconds, answered: t.answered - ch.answered, answered_latency_ms_sum: t.answered_latency_ms_sum - ch.answered_latency_ms_sum };
-      const has = c.requests > 0;
-      const okPct = has ? (c.success === c.requests ? "100%" : (100 * c.success / c.requests).toFixed(1) + "%") : "n/a";
-      const okCls = has && c.success === c.requests ? "ok" : has ? null : "mu";
-      // Latency counts only the requests sent upstream; a state file from before that count has 0 of them.
-      const lat = c.answered > 0 ? (c.answered_latency_ms_sum / c.answered / 1000).toFixed(2) + " s" : null;
-      return el("tr", {},
-        i ? null : el("th", { scope: "rowgroup", rowspan: 2, class: "kind" }, kind === "chat" ? "Chat" : "Speech"),
-        el("th", { scope: "row" }, i ? "All" : "Today"),
-        el("td", {}, nf.format(c.requests)),
-        kind === "chat" ? dashCell("mu", "Chat has no audio", "no audio") : el("td", {}, dur(c.audio_seconds)),
-        el("td", { class: okCls }, okPct),
-        lat ? el("td", {}, lat) : dashCell("mu", "No request was sent upstream yet", "no latency"));
-    });
-    $("tot-" + kind).replaceChildren(...rows);
-  }
-}
-
-// dashCell is a cell with a visible dash and a spoken text.
-const dashCell = (cls, title, spoken) => el("td", { class: cls, title }, el("span", { "aria-hidden": "true" }, "–"), el("span", { class: "sr-only" }, spoken));
-
-// health counts the enabled accounts that cool down or have an invalid key, for speech or for a chat model.
-function health() {
-  let cooling = 0, invalid = 0, enabled = 0;
-  for (const g of state.providers) for (const a of g.accounts) {
-    if (!a.enabled) continue;
-    enabled++;
-    const rows = g.chat.filter((c) => c.account === a.name);
-    if (a.state === "invalid" || rows.some((c) => c.invalid)) invalid++;
-    else if (a.state === "cooldown" || rows.some((c) => c.cooldown_until)) cooling++;
-  }
-  return [cooling, invalid, enabled];
-}
-function paintHealth() {
-  const [cooling, invalid, enabled] = health(), h = $("health");
-  // The Accounts nav link gets a dot, with the same words for screen readers.
-  $("nav-accounts").replaceChildren(...(cooling || invalid ? [el("i", { class: "dot " + (invalid ? "bad" : "warn"), "aria-hidden": "true" }),
-    el("span", { class: "sr-only" }, ": " + [cooling && cooling + " cooling", invalid && invalid + " invalid"].filter(Boolean).join(", "))] : []));
-  if (!cooling && !invalid) { h.replaceChildren(enabled ? "All accounts ready" : "No enabled account"); return; }
-  h.replaceChildren(...[cooling ? el("span", { class: "warn" }, cooling + " cooling") : null, cooling && invalid ? ", " : null,
-    invalid ? el("span", { class: "bad" }, invalid + " invalid") : null].filter(Boolean));
-}
-
-function dotClass(st) {
-  if (st === "ready") return "dot ok";
-  if (st === "cooldown") return "dot warn";
-  if (st === "invalid") return "dot bad";
-  if (st === "untried") return "dot off ref";
-  return "dot off mu";
-}
-
-// countdown is the time left until iso. The 1 s tick updates it; it is hidden from screen readers, so a
-// focused control does not change its name every second.
-const countdown = (iso) => el("span", { "aria-hidden": "true", "data-left": iso }, dur((Date.parse(iso) - (Date.now() + skew)) / 1000));
-const clock = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-
-// accountName is the dot, the name and the state of an account. "untried" shows as "not used yet".
-function accountName(a) {
-  const timed = Boolean(a.cooldown_until);
-  const badge = el("span", { class: a.state === "invalid" ? "bad" : timed ? "warn num" : a.state === "untried" || a.state === "disabled" ? "mu" : "sr-only",
-    "data-until": a.cooldown_until }, a.state === "untried" ? "not used yet" : a.state);
-  const name = [el("i", { class: dotClass(a.state), "aria-hidden": "true" }),
-    el("span", { class: "an" + (a.state === "disabled" ? " mu" : "") }, a.name), badge];
-  if (timed) {
-    badge.title = "until " + new Date(a.cooldown_until).toLocaleString();
-    if (a.state === "cooldown") badge.replaceChildren(el("span", { class: "sr-only" }, "cooldown until " + clock(a.cooldown_until)),
-      el("span", { "aria-hidden": "true" }, "cooling "), countdown(a.cooldown_until));
-  }
-  return name;
-}
-function updateCooldowns() {
-  const now = Date.now() + skew;
-  for (const t of document.querySelectorAll("[data-left]")) t.textContent = dur((Date.parse(t.dataset.left) - now) / 1000);
-  for (const t of document.querySelectorAll("[data-ago]")) t.textContent = shortAgo(t.dataset.ago);
-  for (const t of document.querySelectorAll("[data-ago-long]")) t.textContent = agoLong(t.dataset.agoLong);
-  for (const badge of document.querySelectorAll("[data-until]")) {
-    if (Date.parse(badge.dataset.until) > now) continue;
-    // Offline, the router may have set a new cooldown, so the page does not guess "ready".
-    if (offlineSince) { badge.textContent = "cooldown ended, waiting for data"; continue; }
-    badge.parentNode.querySelector(".dot").className = dotClass("ready");
-    badge.className = "sr-only";
-    badge.textContent = "ready";
-    badge.removeAttribute("data-until");
-    badge.removeAttribute("title");
-  }
-}
-setInterval(() => { updateCooldowns(); paintFresh(); }, 1000);
-
-function accountMenuItems(g, a, withDelete) {
-  const items = [
-    { text: "Edit", run: () => openAccount(g.name, a) },
-    { text: a.enabled ? "Disable" : "Enable", run: () => toggle(g.name, a) },
-    { text: "Reset cooldown", disabled: !resettable(a), run: () => resetAccount(g.name, a) },
-    { text: "Test", run: (btn) => testAccount(btn, g.name, a.name) },
-  ];
-  if (withDelete) items.push({ text: "Delete", danger: true, run: () => confirmDelete("account " + a.name, acctPath(g.name, a.name), accountUse(g, a)) });
-  return items;
+// accountRow counts speech and chat requests together; a chat cooldown of one upstream model shows on its own line.
+function accountRow(p, a) {
+  const chat = p.chat.filter((c) => c.account === a.name), n = a.name;
+  const used = [a.last_used, ...chat.map((c) => c.last_used)].filter(Boolean).sort((x, y) => Date.parse(x) - Date.parse(y)).pop();
+  const out = a.enabled ? chat.filter((c) => c.invalid || c.cooldown_until) : [];
+  const resettable = a.state === "cooldown" || (a.state === "ready" && out.some((c) => !c.invalid));
+  const st = !a.enabled ? ["off", "Disabled"] : a.state === "invalid" ? ["bad", "Invalid"] : a.state === "cooldown" ? ["cool", "Cooling until " + at(a.cooldown_until)] : ["ready", "Ready"];
+  const lines = [];
+  if (a.enabled && a.state !== "ready" && a.last_error) lines.push("Last error " + at(a.last_error_at) + ": " + httpWords(a.last_error));
+  for (const c of out) lines.push(c.model + ": " + (c.invalid ? "key refused, " + httpWords(c.last_error) : "cooling until " + at(c.cooldown_until)));
+  return el("li", { class: "r acct" },
+    el("span", { class: "st " + st[0] }, st[1]),
+    el("span", { class: "name" }, n),
+    el("span", { class: "mono ink2" }, masked(a.key_masked)),
+    el("span", { class: "num muted" }, used ? "last used " + at(used) : "never used"),
+    el("span", { class: "acts" },
+      resettable ? action("Reset", "Reset cooldown of " + n, "ar:" + p.name + "/" + n, () => resetAccount(p.name, a)) : null,
+      action("Test", "Test " + n, "at:" + p.name + "/" + n, (b) => testAccount(b, p.name, n)),
+      action("Edit", "Edit " + n, "ae:" + p.name + "/" + n, () => openAccount(p.name, a)),
+      action(a.enabled ? "Disable" : "Enable", (a.enabled ? "Disable " : "Enable ") + n, "ao:" + p.name + "/" + n, () => toggle(p.name, a))),
+    lines.length ? el("span", { class: "err" }, lines.join(". ")) : null);
 }
 
 // accountUse names the steps that use the provider of account a, for the delete confirmation.
@@ -887,130 +1031,10 @@ function accountUse(g, a) {
   return "Used by " + steps.join(", ") + "; " + (others ? "those steps keep the other accounts of " + g.name + "." : "those steps will fail over.");
 }
 
-// stepKinds returns the kinds ("speech", "chat") of the models that have a step on provider g.
-function stepKinds(g) {
-  return new Set(state.models.filter((m) => m.targets.some((t) => t.provider === g.name)).map((m) => m.kind));
-}
-
-// chatModelsOf lists the upstream models of g that a chat step uses or that have a chat row.
-function chatModelsOf(g) {
-  const models = new Set(g.chat.map((c) => c.model));
-  for (const m of state.models) if (m.kind === "chat") for (const t of m.targets) if (t.provider === g.name) models.add(t.model);
-  return [...models].sort();
-}
-
-// chatSum adds up the chat rows of an account. The newest error wins, also over the account's own (from Test).
-function chatSum(g, a) {
-  const sum = { requests: 0, errors: 0, last_used: "", last_error: a.last_error, last_error_at: a.last_error_at || "" };
-  for (const c of g.chat) {
-    if (c.account !== a.name) continue;
-    sum.requests += c.requests; sum.errors += c.errors;
-    if ((c.last_used || "") > sum.last_used) sum.last_used = c.last_used;
-    if (c.last_error && (c.last_error_at || "") >= sum.last_error_at) { sum.last_error = c.last_error; sum.last_error_at = c.last_error_at || ""; }
-  }
-  return sum;
-}
-
-// narrowLine is a muted second line under a name (a last error, or the route of a log entry); CSS shows it
-// only below 700 px, where the columns that hold it are hidden.
-const narrowLine = (text) => text ? el("span", { class: "narrow-line" }, text) : null;
-// agoCell is a Last used cell; the 1 s tick keeps its age current.
-const agoCell = (iso) => el("td", { class: "num mu", title: iso ? new Date(iso).toLocaleString() : "never", "data-ago": iso || null }, shortAgo(iso));
-const errCell = (text, at) => el("td", { class: "wide-col wrap", title: at ? "at " + new Date(at).toLocaleString() : null }, text || el("span", { class: "mu" }, "none"));
-
-// shown is account a as its row and its Routing chip show it: a ready account with no request and no success
-// (a passed Test counts) is "untried", so a green dot means that it worked once.
-function shown(g, a) {
-  const used = a.requests > 0 || a.last_success_at || g.chat.some((c) => c.account === a.name);
-  return a.state === "ready" && !used ? { ...a, state: "untried", hint: "Not used yet: no request and no passed Test." } : a;
-}
-
-function renderGroups() {
-  const box = $("groups"); box.replaceChildren();
-  $("n-accounts").textContent = state.providers.reduce((n, g) => n + g.accounts.length, 0);
-  if (!state.providers.length) box.append(el("div", { class: "empty" }, "No providers yet. Add one under \"providers\" in the config file."));
-  for (const g of state.providers) {
-    // Every group has the same columns. The account counters count speech; a provider that serves chat only
-    // shows the sum of its chat rows instead. The upstream chat models are nested rows under each account.
-    const kinds = stepKinds(g), chatOnly = g.type === "anthropic" || (kinds.has("chat") && !kinds.has("speech"));
-    const chatModels = g.accounts.length ? chatModelsOf(g) : [];
-    const hid = "g-" + state.providers.indexOf(g);
-    const head = el("div", { class: "gh" },
-      el("div", { class: "gh-meta" }, el("h3", { id: hid }, g.name), el("span", { class: "sub" }, g.type + " · " + g.base_url)),
-      el("button", { type: "button", class: "add", "aria-label": "Add account to " + g.name, "data-fk": "ga:" + g.name, onclick: () => openAccount(g.name, null) }, icon("plus"), "Add account"));
-    const noAudio = () => dashCell("wide-col num mu", "Chat has no audio", "no audio");
-    const rows = g.accounts.flatMap((a) => {
-      const n = chatOnly ? chatSum(g, a) : a, sa = shown(g, a);
-      const row = el("tr", {},
-        el("td", {}, el("span", { class: "name-cell", title: sa.hint },
-          accountName(sa),
-          a.inflight ? el("span", { class: "mu" }, a.inflight + " running") : null,
-          a.plain_json ? el("span", { class: "mu" }, "json only") : null),
-          narrowLine(n.last_error)),
-        el("td", { class: "wide-col mono clip", title: a.key_masked }, a.key_masked),
-        el("td", { class: "num", title: chatModels.length && !chatOnly ? "Speech requests; the chat models are below" : null }, nf.format(n.requests)),
-        chatOnly ? noAudio() : el("td", { class: "wide-col num" }, dur(a.audio_seconds)),
-        el("td", { class: "num" + (n.errors > 0 ? " bad" : "") }, nf.format(n.errors)),
-        agoCell(n.last_used),
-        errCell(n.last_error, n.last_error_at),
-        el("td", { class: "act" }, menu("Actions for " + a.name, accountMenuItems(g, a, true), "a:" + g.name + "/" + a.name)));
-      return [row, ...chatModels.map((model) => {
-        const v = chatView(g, a, model), c = v.c;
-        return el("tr", { class: "nest" },
-          el("td", {}, el("span", { class: "name-cell", title: v.hint },
-            el("span", { class: "sr-only" }, a.name + ", "), accountName({ ...v, name: model })), narrowLine(v.last_error)),
-          el("td", { class: "wide-col" }),
-          el("td", { class: "num" }, nf.format(c ? c.requests : 0)),
-          noAudio(),
-          el("td", { class: "num" + (c && c.errors > 0 ? " bad" : "") }, nf.format(c ? c.errors : 0)),
-          agoCell(c && c.last_used),
-          errCell(v.last_error, v.last_error_at),
-          el("td", { class: "act" }));
-      })];
-    });
-    const table = g.accounts.length
-      ? el("div", { class: "table-wrap", role: "region", "aria-label": "Accounts of " + g.name, tabindex: 0, "data-fk": "w:" + g.name },
-          el("table", { class: "tbl", "aria-labelledby": hid },
-          el("thead", {}, el("tr", {},
-            el("th", { scope: "col" }, chatModels.length ? "Account, upstream model" : "Name"),
-            el("th", { scope: "col", class: "wide-col c-key" }, "Key"),
-            el("th", { scope: "col", class: "num c-req" }, "Req"),
-            el("th", { scope: "col", class: "wide-col num c-audio" }, "Audio"),
-            el("th", { scope: "col", class: "num c-err" }, "Err"),
-            el("th", { scope: "col", class: "num c-used" }, "Last used"),
-            el("th", { scope: "col", class: "wide-col" }, "Last error"),
-            el("th", { scope: "col", class: "act", "aria-label": "Actions" }))),
-          el("tbody", {}, rows)))
-      : el("div", { class: "empty" }, "No accounts yet. Use Add account to add one to " + g.name + ".");
-    box.append(el("div", { class: "group" }, head, table));
-  }
-}
-
-// chatView is the state of account a for one upstream chat model of g, which has its own cooldown (chat row c).
-// The router tries an untried model whatever the speech state, but the key is the same, so an invalid or
-// disabled account shows as such; a speech cooldown shows in the title only.
-function chatView(g, a, model) {
-  const c = g.chat.find((r) => r.account === a.name && r.model === model);
-  const st = !a.enabled ? "disabled" : c ? (c.invalid ? "invalid" : c.cooldown_until ? "cooldown" : "ready")
-    : a.state === "invalid" ? "invalid" : "untried";
-  // last_success_at is the speech one of the account; a chat row has its last success in last_used.
-  const v = { name: a.name, state: st, c, cooldown_until: c ? c.cooldown_until : null, last_error: c ? c.last_error : "",
-    last_error_at: c ? c.last_error_at : "", last_used: c ? c.last_used : "", last_success_at: "" };
-  if (!c && a.enabled) {
-    if (a.state === "invalid") Object.assign(v, { cooldown_until: a.cooldown_until, last_error: a.last_error, last_error_at: a.last_error_at, hint: "Not used yet for " + model + ". The key was rejected as invalid." });
-    else if (a.state === "cooldown") v.hint = "Not used yet for " + model + ". The account cools down for speech until " + clock(a.cooldown_until) + "; that does not block chat.";
-    else v.hint = "Not used yet for " + model + ".";
-  }
-  return v;
-}
-
-const acctPath = (g, n) => "/api/providers/" + encodeURIComponent(g) + "/accounts/" + encodeURIComponent(n);
-
 async function act(method, path, okMsg, body) {
   try { await api(method, path, body); if (okMsg) toast(okMsg, "ok"); await load(true); }
   catch (e) { if (e.message !== "unauthorized") toast(e.message, "bad"); }
 }
-const resettable = (a) => a.state === "cooldown" || a.state === "invalid";
 function resetAccount(g, a) { act("POST", acctPath(g, a.name) + "/reset", "Cooldown reset for " + a.name); }
 function toggle(g, a) { act("PUT", acctPath(g, a.name), (a.enabled ? "Disabled " : "Enabled ") + a.name, { enabled: !a.enabled }); }
 function confirmDelete(what, path, use) {
@@ -1028,33 +1052,118 @@ async function testAccount(btn, g, n) {
   finally { btn.disabled = false; btn.removeAttribute("aria-busy"); }
 }
 
+// Client keys
+function renderKeys() {
+  $("auth-note").textContent = state.client_auth ? (state.keyless_loopback ? "Clients must send a key, except from this computer (keyless_loopback)." : "Clients must send a key.") : "No key needed on loopback while this list is empty.";
+  $("keys").replaceChildren(...(state.client_keys.length ? state.client_keys.map((k) => el("li", { class: "r ckey" },
+    el("span", {}, k.name), el("span", { class: "mono ink2" }, masked(k.key_masked)),
+    el("span", { class: "acts" }, action("Delete", "Delete client key " + k.name, "kd:" + k.name,
+      () => confirmDelete("client key " + k.name, "/api/client-keys/" + encodeURIComponent(k.name), keyDeleteUse())))))
+    : [el("li", { class: "r empty" }, "No client keys yet.")]));
+}
+// keyDeleteUse tells what a client key delete changes; it follows clientAuth in server.go. With no client key
+// and a loopback listen address, every client gets in with no key.
+function keyDeleteUse() {
+  const local = /^(127\.|\[::1\]:|localhost:)/.test(state.listen);
+  if (state.client_keys.length > 1) {
+    if (!state.keyless_loopback) return "A client that sends this key gets 401.";
+    return local ? "A client that sends this key still gets in: keyless_loopback lets in every client on this computer."
+      : "A client on another computer that sends this key gets 401; a client on this computer still gets in (keyless_loopback).";
+  }
+  if (local) return "This is the last client key: loopback clients need no key after this.";
+  return "This is the last client key: clients on other computers get 401 after this" +
+    (state.keyless_loopback ? "; clients on this computer need no key (keyless_loopback)." : ", and clients on this computer too.");
+}
+
+// Log
+const openTrails = new Set(); // keys (time and model) of the log entries whose attempt trail is open
+const isRetried = (l) => l.status === 200 && (l.tried || []).some((h) => h.outcome !== "ok");
+
+function hop(h) {
+  const result = h.outcome === "ok" ? el("span", { class: "st ready" }, h.status + " in " + nf.format(h.ms) + " ms")
+    : h.outcome === "cooling" ? el("span", { class: "st cool" }, "Skipped: every account cooling or busy")
+    : el("span", { class: "st bad" }, (h.outcome === "timeout" ? "Timeout" : httpWords(h.error || "HTTP " + h.status)) + ", " + nf.format(h.ms) + " ms");
+  return el("li", {}, el("span", { class: "muted" }, "Step " + h.step), el("span", {}, h.provider + (h.account ? " / " + h.account : "")), result);
+}
+
+// toggleTrail opens or closes the trail of a log entry in place, so no section is rebuilt.
+function toggleTrail(btn, key, rowId) {
+  const open = !openTrails.delete(key);
+  if (open) openTrails.add(key);
+  btn.setAttribute("aria-expanded", String(open));
+  $(rowId).hidden = !open;
+}
+
+function renderLog() {
+  const q = $("log-q").value.trim().toLowerCase();
+  const failed = logs.filter((l) => l.status !== 200).length, counts = { all: logs.length, failed, retried: logs.filter(isRetried).length };
+  $("log-count").textContent = plural(logs.length, "request") + ", " + failed + " failed, newest first";
+  for (const b of $("log-seg").children) {
+    b.setAttribute("aria-pressed", String(b.dataset.f === logFilter));
+    b.querySelector(".n").textContent = counts[b.dataset.f];
+  }
+  const rows = [];
+  for (let i = logs.length - 1; i >= 0; i--) {
+    const l = logs[i], bad = l.status !== 200, retried = isRetried(l);
+    if ((logFilter === "failed" && !bad) || (logFilter === "retried" && !retried)) continue;
+    if (q && ![l.client_key, l.model, l.provider, l.account].join(" ").toLowerCase().includes(q)) continue;
+    const key = l.time + " " + l.model, rowId = "trail-" + i, open = openTrails.has(key), trail = l.tried && l.tried.length;
+    rows.push(el("tr", {},
+      el("td", {}, trail ? el("button", { type: "button", class: "lr", "aria-expanded": String(open), "aria-controls": rowId, "data-fk": "lt:" + key,
+        onclick: (e) => toggleTrail(e.currentTarget, key, rowId) }, icon("chev"), hms(l.time), el("span", { class: "sr-only" }, ", attempts"))
+        : el("span", { class: "lr-plain" }, hms(l.time))),
+      el("td", { class: "wide ink2" }, l.client_key || "none"),
+      el("td", { class: "mono" }, l.model),
+      el("td", {}, bad ? "" : l.account),
+      el("td", {}, el("span", { class: "st " + (bad ? "bad" : retried ? "cool" : "ready") }, bad ? "Failed, client got " + l.status : retried ? "OK after retry" : "OK")),
+      el("td", { class: "num wide" }, l.latency_ms ? nf.format(l.latency_ms) + " ms" : "")));
+    if (trail) rows.push(el("tr", { class: "trail", id: rowId, hidden: !open },
+      el("td", { colspan: 6 }, el("ol", { "aria-label": "Attempts of the request at " + hms(l.time) }, l.tried.map(hop)))));
+  }
+  $("log").replaceChildren(...(rows.length ? rows : [el("tr", {}, el("td", { colspan: 6, class: "empty" }, logs.length ? "No request matches." : "No requests yet."))]));
+}
+$("log-seg").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (b) { logFilter = b.dataset.f; paintLog(true); }
+});
+$("log-q").addEventListener("input", () => paintLog(true));
+
+// showLog opens the Log with the failed requests of a model.
+function showLog(model) {
+  $("log-q").value = model; logFilter = "failed";
+  paintLog(true);
+  location.hash = "#log";
+}
+
 // Dialogs
 document.querySelectorAll("dialog [data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
 let editing = null, dialogReturn = null;
 
 // showDialog opens a dialog. On close the focus goes back to the opener, or, when a refresh rebuilt
-// the opener, to its new copy (same data-fk) or to the section heading.
-function showDialog(id, headingId) {
+// the opener, to its new copy (same data-fk) or to the page heading.
+function showDialog(id) {
   const a = document.activeElement;
-  dialogReturn = { el: a, fk: a && a.dataset && a.dataset.fk, headingId };
+  dialogReturn = { el: a, fk: a && a.dataset && a.dataset.fk };
   $(id).showModal();
 }
 document.querySelectorAll("dialog").forEach((d) => d.addEventListener("close", () => {
   const r = dialogReturn; dialogReturn = null;
   if (!r) return;
   if (r.el && r.el.isConnected && r.el !== document.body) r.el.focus();
-  else focusFk(r.fk, r.headingId);
+  else focusFk(r.fk);
 }));
 // A field under the closed Advanced fold cannot take the focus of form validation, so the fold opens.
 $("account-form").addEventListener("invalid", (e) => { const d = e.target.closest("details"); if (d) d.open = true; }, true);
 
-function openAccount(group, a) {
+// openAccount opens the account dialog to add an account to group, to edit a, or to replace the key of a.
+function openAccount(group, a, replace) {
   editing = { group, name: a ? a.name : null };
-  $("account-title").textContent = (a ? "Edit account in " : "Add account to ") + group;
+  $("account-title").textContent = replace ? "Replace the key of " + a.name : (a ? "Edit account in " : "Add account to ") + group;
   $("a-name").value = a ? a.name : "";
   $("a-key").value = "";
-  $("a-key").required = !a;
-  $("a-key-note").textContent = a ? "Current key: " + a.key_masked + ". Leave empty to keep it." : "The key is saved in the config file with mode 0600. Use env:NAME to read it from the environment.";
+  $("a-key").required = !a || Boolean(replace);
+  $("a-key-note").textContent = replace ? "The key was refused: " + httpWords(a.last_error) + ". Paste a new key; it is saved in the config file with mode 0600."
+    : a ? "Current key: " + masked(a.key_masked) + ". Leave empty to keep it." : "The key is saved in the config file with mode 0600. Use env:NAME to read it from the environment.";
   $("a-weight").value = a ? a.weight : 1;
   $("a-conc").value = a ? a.max_concurrent : 0;
   $("a-mb").value = a ? a.max_file_mb : 0;
@@ -1062,8 +1171,17 @@ function openAccount(group, a) {
   $("a-plain").checked = a ? a.plain_json : false;
   $("a-err").textContent = "";
   $("a-adv").open = false;
-  showDialog("account-dlg", "h-accounts");
+  for (const x of [$("a-name").closest("label"), $("a-enabled").closest("label"), $("a-adv")]) x.hidden = Boolean(replace);
+  $("a-delete").hidden = !a || Boolean(replace);
+  showDialog("account-dlg");
+  if (replace) $("a-key").focus();
 }
+$("a-delete").addEventListener("click", () => {
+  const p = provider(editing.group), a = p && p.accounts.find((x) => x.name === editing.name);
+  if (!a) return;
+  $("account-dlg").close();
+  confirmDelete("account " + a.name, acctPath(p.name, a.name), accountUse(p, a));
+});
 $("account-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const body = {
@@ -1074,35 +1192,10 @@ $("account-form").addEventListener("submit", async (e) => {
   try {
     if (editing.name) await api("PUT", acctPath(editing.group, editing.name), body);
     else await api("POST", "/api/providers/" + encodeURIComponent(editing.group) + "/accounts", body);
+    $("a-key").value = "";
     $("account-dlg").close(); toast("Saved " + body.name, "ok"); await load(true);
   } catch (err) { $("a-err").textContent = err.message; }
 });
-
-function renderModels() {
-  const tb = $("models"); tb.replaceChildren();
-  $("n-models").textContent = state.models.length;
-  if (!state.models.length) tb.append(el("tr", {}, el("td", { colspan: 3, class: "mu" }, "No models yet. Use Add model to add one.")));
-  for (const m of state.models) {
-    // A click on the row, or on the name, shows the model in Routing.
-    tb.append(el("tr", { onclick: (e) => { if (!e.target.closest("button, .menu")) showInRouting(m.name); } },
-      el("td", { class: "mono name" }, el("button", { type: "button", class: "link-btn", title: "Show in Routing", "data-fk": "mr:" + m.name,
-        onclick: () => showInRouting(m.name) }, m.name, el("span", { class: "sr-only" }, ", show in Routing"))),
-      el("td", { class: "chain-cell" }, el("ol", { class: "chain", "aria-label": "Chain of " + m.name },
-        m.targets.map((t) => el("li", {}, t.provider + "/" + t.model)))),
-      el("td", { class: "act" }, menu("Actions for model " + m.name, [
-        { text: "Edit", run: () => openModel(m) },
-        { text: "Delete", danger: true, run: () => confirmDelete("model " + m.name, "/api/models/" + encodeURIComponent(m.name),
-          "Clients that send the model name \"" + m.name + "\" get an error after this.") },
-      ], "m:" + m.name))));
-  }
-}
-
-// showInRouting selects model name in the Routing selector and moves there.
-function showInRouting(name) {
-  sessionStorage.setItem(ROUTE_KEY, name);
-  renderRouting();
-  $("h-routing").focus();
-}
 
 // paramsHint is the params placeholder for a chain kind. Only chat requests use params.
 function paramsHint(kind) {
@@ -1112,10 +1205,9 @@ function paramsHint(kind) {
 
 // paramsField is the optional params input of a step. The server accepts only a JSON object.
 let fieldSeq = 0;
-function paramsField(params, kind) {
+function paramsField(kind) {
   const id = "params-" + ++fieldSeq;
-  const input = el("input", { id, class: "mono", "data-params": "", autocomplete: "off", spellcheck: "false", "aria-describedby": id + "-err",
-    value: params ? JSON.stringify(params) : "", placeholder: paramsHint(kind) });
+  const input = el("input", { id, class: "mono", "data-params": "", autocomplete: "off", spellcheck: "false", "aria-describedby": id + "-err", placeholder: paramsHint(kind) });
   input.addEventListener("change", () => readParams(input));
   input.addEventListener("input", () => { if (input.getAttribute("aria-invalid") === "true") readParams(input); });
   return el("div", { class: "params" },
@@ -1135,10 +1227,9 @@ function readParams(input) {
   return { ok, params };
 }
 
-function targetRow(t, kind) {
+function targetRow() {
   const sel = el("select", { "data-name": "Provider" }, state.providers.map((p) => el("option", { value: p.name }, p.name)));
-  if (t) sel.value = t.provider;
-  const inp = el("input", { "data-name": "Upstream model", value: t ? t.model : "", required: true, placeholder: "upstream model" });
+  const inp = el("input", { "data-name": "Upstream model", class: "mono", required: true, placeholder: "upstream model" });
   // A move keeps the focus on the pressed button, or on its pair when the row reached an end.
   const move = (up) => (e) => {
     const other = up ? row.previousElementSibling : row.nextElementSibling;
@@ -1152,15 +1243,15 @@ function targetRow(t, kind) {
     const next = row.nextElementSibling || row.previousElementSibling;
     row.remove();
     renumberTargets();
-    const b = next && next.querySelector(".danger");
+    const b = next && next.querySelector("[data-move=rm]");
     (b && !b.disabled ? b : next ? next.querySelector("select") : $("m-add")).focus();
   };
   const row = el("div", { class: "target-row", role: "group" }, sel, inp,
     el("div", { class: "row-btns" },
-      el("button", { type: "button", "data-move": "up", onclick: move(true) }, "↑"),
-      el("button", { type: "button", "data-move": "down", onclick: move(false) }, "↓"),
-      el("button", { type: "button", class: "danger", onclick: remove }, "✕")),
-    paramsField(t && t.params, kind));
+      el("button", { type: "button", class: "icon", "data-move": "up", onclick: move(true) }, icon("up")),
+      el("button", { type: "button", class: "icon", "data-move": "down", onclick: move(false) }, icon("down")),
+      el("button", { type: "button", class: "icon", "data-move": "rm", onclick: remove }, icon("x"))),
+    paramsField());
   return row;
 }
 
@@ -1178,19 +1269,15 @@ function renumberTargets() {
     row.querySelector("[data-params]").setAttribute("aria-label", "Params, step " + n + " (JSON object, optional)");
   });
 }
-function openModel(m) {
-  editing = { model: m ? m.name : null, kind: m ? m.kind : undefined };
-  $("model-title").textContent = m ? "Edit model" : "Add model";
-  $("m-name").value = m ? m.name : "";
-  $("m-name").readOnly = !!m;
-  $("m-targets").replaceChildren(...(m ? m.targets : [null]).map((t) => targetRow(t, editing.kind)));
+$("add-model").addEventListener("click", () => {
+  $("m-name").value = "";
+  $("m-targets").replaceChildren(targetRow());
   renumberTargets();
   $("m-err").textContent = "";
-  showDialog("model-dlg", "h-models");
-}
-$("add-model").addEventListener("click", () => openModel(null));
+  showDialog("model-dlg");
+});
 $("m-add").addEventListener("click", () => {
-  const row = targetRow(null, editing.kind);
+  const row = targetRow();
   $("m-targets").append(row);
   renumberTargets();
   row.querySelector("select").focus();
@@ -1206,41 +1293,17 @@ $("model-form").addEventListener("submit", async (e) => {
     return p.params ? { ...t, params: p.params } : t;
   });
   if (bad) { $("m-err").textContent = "A params field is not a JSON object."; bad.focus(); return; }
+  if (state.models.some((m) => m.name === name)) { $("m-err").textContent = "A model named " + name + " exists. Pick another name."; return; }
   try {
     await api("PUT", "/api/models/" + encodeURIComponent(name), { targets });
     $("model-dlg").close(); toast("Saved model " + name, "ok"); await load(true);
   } catch (err) { $("m-err").textContent = err.message; }
 });
 
-function renderKeys() {
-  $("auth-note").textContent = state.client_auth ? (state.keyless_loopback ? "Clients must send a key, except from this computer (keyless_loopback)." : "Clients must send a key.") : "No key needed on loopback while this list is empty.";
-  $("base-url").textContent = location.origin + "/v1";
-  const tb = $("keys"); tb.replaceChildren();
-  $("n-keys").textContent = state.client_keys.length;
-  if (!state.client_keys.length) tb.append(el("tr", {}, el("td", { colspan: 3, class: "mu" }, "No client keys yet. Use Add key to add one.")));
-  for (const k of state.client_keys) tb.append(el("tr", {},
-    el("td", {}, k.name), el("td", { class: "mono" }, k.key_masked),
-    el("td", { class: "act" }, menu("Actions for client key " + k.name, [
-      { text: "Delete", danger: true, run: () => confirmDelete("client key " + k.name, "/api/client-keys/" + encodeURIComponent(k.name), keyDeleteUse()) },
-    ], "k:" + k.name))));
-}
-// keyDeleteUse tells what a client key delete changes; it follows clientAuth in server.go. With no client key
-// and a loopback listen address, every client gets in with no key.
-function keyDeleteUse() {
-  const local = /^(127\.|\[::1\]:|localhost:)/.test(state.listen);
-  if (state.client_keys.length > 1) {
-    if (!state.keyless_loopback) return "A client that sends this key gets 401.";
-    return local ? "A client that sends this key still gets in: keyless_loopback lets in every client on this computer."
-      : "A client on another computer that sends this key gets 401; a client on this computer still gets in (keyless_loopback).";
-  }
-  if (local) return "This is the last client key: loopback clients need no key after this.";
-  return "This is the last client key: clients on other computers get 401 after this" +
-    (state.keyless_loopback ? "; clients on this computer need no key (keyless_loopback)." : ", and clients on this computer too.");
-}
 $("add-key").addEventListener("click", () => {
   $("k-name").value = ""; $("k-key").value = ""; $("k-err").textContent = "";
   $("k-result").hidden = true; $("k-save").hidden = false; $("k-secret").textContent = "";
-  showDialog("key-dlg", "h-keys");
+  showDialog("key-dlg");
 });
 $("key-form").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -1262,245 +1325,23 @@ $("copy-base").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText($("base-url").textContent); toast("Copied the base URL", "ok"); }
   catch (_) { getSelection().selectAllChildren($("base-url")); toast("Copy failed. The URL is selected: press Ctrl+C.", "bad"); }
 });
-$("auto").addEventListener("change", paintFresh);
 
-// Routing
-const ROUTE_KEY = "stt-router-route-model";
-
-// fitsKind tells if a provider type can serve a chain kind. openai serves both.
-const fitsKind = (p, kind) => p.type === "openai" || (kind === "chat" ? p.type === "anthropic" : p.type !== "anthropic");
-const KIND_LINE = {
-  speech: "Speech to text: POST /v1/audio/transcriptions. Steps are tried top to bottom.",
-  chat: "Cleanup chat: POST /v1/chat/completions. Steps are tried top to bottom.",
-};
-
-function routeModel() {
-  const names = state.models.map((m) => m.name);
-  let v = sessionStorage.getItem(ROUTE_KEY);
-  if (!names.includes(v)) v = names.includes("auto") ? "auto" : names[0];
-  return state.models.find((m) => m.name === v) || null;
-}
-
-const KIND_GROUP = { speech: "Speech to text", chat: "Cleanup chat" };
-function renderRouting(fk) {
-  const sel = $("route-model"), m = routeModel();
-  const opts = state.models.map((x) => x.kind + "/" + x.name).join("\n");
-  if (sel.dataset.opts !== opts) {
-    sel.dataset.opts = opts;
-    sel.replaceChildren(...Object.keys(KIND_GROUP).map((kind) => {
-      const ms = state.models.filter((x) => x.kind === kind);
-      return ms.length ? el("optgroup", { label: KIND_GROUP[kind] }, ms.map((x) => el("option", { value: x.name }, x.name))) : null;
-    }).filter(Boolean));
-  }
-  sel.value = m ? m.name : "";
-  sel.disabled = !m; $("add-step").disabled = !m;
-  $("route-kind").textContent = m ? KIND_LINE[m.kind] : "";
-  // A rebuild would end a drag, close a menu, or show the old order during a save.
-  const flow = $("routing-flow");
-  if ((openMenu && flow.contains(openMenu.trigger)) || dragStep || routeSaving) return false;
-  const had = flow.contains(document.activeElement);
-  if (!fk && had) fk = document.activeElement.dataset.fk;
-  const seen = new Set();
-  flow.replaceChildren(...buildFlow(m, seen));
-  renderLegend(seen);
-  if (fk || had) focusFk(fk, "h-routing");
-}
-
-// renderLegend lists only the states that the chain shows now. Its fold keeps its open state.
-const LEGEND = [["ready", "dot ok", "ready"], ["cooldown", "dot warn", "cooling down, with the time left"], ["invalid", "dot bad", "invalid key"],
-  ["untried", "dot off ref", "not used yet: no request and no passed Test"], ["disabled", "dot off mu", "disabled"]];
-function renderLegend(seen) {
-  const items = LEGEND.filter(([st]) => seen.has(st)).map(([, cls, text]) => el("span", {}, el("i", { class: cls, "aria-hidden": "true" }), " " + text));
-  if (seen.has("next")) items.push(el("span", {}, el("span", { class: "pill" }, "next"), " the step and account (underlined) that get the next request"));
-  $("legend-items").replaceChildren(...items);
-  $("legend").hidden = !items.length;
-}
-$("route-model").addEventListener("change", (e) => { sessionStorage.setItem(ROUTE_KEY, e.target.value); renderRouting(); });
-
-// buildFlow returns the step list of model m; it adds the states that it shows to seen, for the legend.
-function buildFlow(m, seen) {
-  if (!m) return [el("div", { class: "empty" }, "No models yet. Use Add model in Models to add one.")];
-  const groups = new Map(state.providers.map((p) => [p.name, p]));
-  const stepGroups = m.targets.map((t) => stepGroup(groups.get(t.provider), t, m.kind));
-  const nextIdx = stepGroups.findIndex((g) => g && g.next);
-  for (const g of stepGroups) if (g) for (const a of g.accounts) seen.add(a.state);
-  if (nextIdx >= 0) seen.add("next");
-  const anyEnabled = m.targets.some((t) => groups.has(t.provider) && groups.get(t.provider).accounts.some((a) => a.enabled));
-  const steps = el("ol", { class: "steps", "aria-label": "Steps for " + m.name + ", tried in order" });
-  steps.addEventListener("dragover", (e) => {
-    if (!dragStep || dragStep.parentNode !== steps) return;
-    e.preventDefault(); e.dataTransfer.dropEffect = "move";
-    const before = [...steps.children].find((c) => c !== dragStep && e.clientY < c.getBoundingClientRect().top + c.offsetHeight / 2);
-    if (before) { if (dragStep.nextSibling !== before) steps.insertBefore(dragStep, before); }
-    else if (steps.lastChild !== dragStep) steps.append(dragStep);
-  });
-  steps.addEventListener("drop", (e) => e.preventDefault());
-  m.targets.forEach((t, i) => steps.append(stepNode(m, t, i, stepGroups[i], i === nextIdx)));
-  const policy = el("div", { class: "end" }, icon("stop"),
-    el("span", {}, "If every step fails: the client gets " + (anyEnabled ? "429 with Retry-After" : "503 (no enabled account)")));
-  if (nextIdx >= 0) return [steps, policy];
-  // No step has a usable account now: say so, with the soonest cooldown end.
-  const ends = stepGroups.flatMap((g) => g ? g.accounts : []).filter((a) => a.state !== "disabled" && a.cooldown_until).map((a) => a.cooldown_until).sort();
-  const live = !anyEnabled ? ["All steps unavailable: no enabled account"]
-    : ends.length ? ["All steps unavailable, retry at " + clock(ends[0]) + " (in ", countdown(ends[0]), ")"]
-    : ["All steps unavailable now"];
-  return [steps, el("div", { class: "end alarm" }, icon("stop"), el("span", {}, live)), policy];
-}
-
-// stepGroup is the provider as one step shows it. A speech step shows the account states. A chat step
-// shows the state of each account for its upstream model (see chatView).
-function stepGroup(p, t, kind) {
-  if (!p) return p;
-  if (kind !== "chat") return { ...p, accounts: p.accounts.map((a) => shown(p, a)) };
-  const rows = p.chat.filter((c) => c.model === t.model);
-  const accounts = p.accounts.map((a) => ({ ...a, ...chatView(p, a, t.model) }));
-  // chat_next has only the models with chat rows. With none, all states of the model are new, so the
-  // router takes the first enabled account.
-  const next = rows.length ? p.chat_next[t.model] || "" : (p.accounts.find((a) => a.enabled) || { name: "" }).name;
-  return { ...p, accounts, next };
-}
-
-// paramsChip shows the params of a step as key=value pairs; the title has the full JSON.
-function paramsChip(params) {
-  if (!params) return null;
-  const text = Object.entries(params).map(([k, v]) => k + "=" + (typeof v === "string" ? v : JSON.stringify(v))).join(" ");
-  return el("span", { class: "chip", title: "Params: " + JSON.stringify(params) }, el("span", { class: "sr-only" }, "params "), text);
-}
-
-function deadReason(p) {
-  if (!p) return "unknown provider";
-  if (!p.accounts.length) return "no accounts";
-  const words = { disabled: "disabled", cooldown: "cooling", invalid: "invalid", ready: "busy", untried: "not used yet" }, n = {};
-  for (const a of p.accounts) n[a.state] = (n[a.state] || 0) + 1;
-  const keys = Object.keys(n);
-  if (keys.length === 1) return "all " + words[keys[0]];
-  return keys.map((k) => n[k] + " " + words[k]).join(", ");
-}
-
-function stepNode(m, t, i, p, isNext) {
-  const n = m.targets.length, dead = !p || !p.next;
-  const li = el("li", { class: "step" + (isNext ? " next" : "") + (dead ? " dead" : ""), "data-i": i });
-  const handle = el("button", { type: "button", class: "ib handle", "data-fk": "s" + i + "-h", "aria-keyshortcuts": "ArrowUp ArrowDown",
-    "aria-label": "Reorder step " + (i + 1) + ", " + t.provider + ". Arrow Up and Arrow Down move it; Enter opens the step menu." }, icon("grip"));
-  // Enter or Space (a click with detail 0) opens the step menu, which can move the step too.
-  handle.addEventListener("click", (e) => {
-    if (e.detail !== 0) return;
-    e.stopPropagation();
-    showMenu(li.querySelector(".step-line > .menu-wrap > button"), false);
-  });
-  handle.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowUp" && i > 0) { e.preventDefault(); moveStep(m, i, i - 1, "h"); }
-    else if (e.key === "ArrowDown" && i < n - 1) { e.preventDefault(); moveStep(m, i, i + 1, "h"); }
-  });
-  // Only the handle starts a drag, so text in the step stays selectable.
-  handle.addEventListener("pointerdown", () => { li.draggable = true; });
-  handle.addEventListener("pointerup", () => { li.draggable = false; });
-  li.addEventListener("dragstart", (e) => {
-    if (!li.draggable) { e.preventDefault(); return; }
-    closeMenu(false);
-    dragStep = li; li.classList.add("dragging");
-    e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", t.provider);
-  });
-  li.addEventListener("dragend", (e) => {
-    li.draggable = false; li.classList.remove("dragging"); dragStep = null;
-    const order = [...li.parentNode.children].map((c) => +c.dataset.i), to = order.indexOf(i);
-    if (e.dataTransfer.dropEffect === "none" || order.every((v, k) => v === k)) { renderRouting(); return; }
-    saveTargets(m, order.map((k) => m.targets[k]), "Moved " + t.provider + " to step " + (to + 1), "s" + to + "-h");
-  });
-  const accounts = p ? p.accounts : [];
-  const badge = dead && !isNext ? el("span", { class: "reason", title: deadReason(p) }, deadReason(p)) : el("span", {});
-  li.append(
-    el("div", { class: "step-line" }, handle,
-      el("span", { class: "n", "aria-hidden": "true" }, i + 1),
-      el("span", { class: "t", title: t.provider + " · " + t.model }, el("b", {}, t.provider), " ", el("span", { class: "mu um" }, t.model),
-        isNext ? el("span", { class: "pill", title: "The next request goes here" }, "next", el("span", { class: "sr-only" }, ": the next request goes here")) : null,
-        paramsChip(t.params)),
-      badge,
-      menu("Step " + (i + 1) + " actions", [
-        { text: "Edit step", run: () => openStep(m, i) },
-        { text: "Move up", disabled: i === 0, run: () => moveStep(m, i, i - 1, "m") },
-        { text: "Move down", disabled: i === n - 1, run: () => moveStep(m, i, i + 1, "m") },
-        { text: "Remove step", danger: true, disabled: n === 1, title: n === 1 ? "A model needs at least one step" : null, run: () => removeStep(m, i) },
-      ], "s" + i + "-m")),
-    accounts.length ? el("div", { class: "accs", role: "group", "aria-label": "Accounts for step " + (i + 1) + ", " + t.provider + " " + t.model },
-      accounts.map((a) => routeAccount(i, p, a, isNext && a.name === p.next))) : null);
-  return li;
-}
-
-// routeAccount is an account chip of a step. A cooling or invalid account shows its last error under it, and so
-// does a usable one whose last request failed (the error is newer than its last use and its last success).
-// The menu shows the full error.
-function routeAccount(i, g, a, isPick) {
-  const trigger = el("button", { type: "button", class: "acc-btn" + (isPick ? " pick" : ""), title: a.hint },
-    accountName(a), isPick ? el("span", { class: "sr-only" }, "next") : null);
-  // Date.parse keeps only milliseconds, and a fast failure ends in the millisecond of its pick (last_used).
-  const at = (iso) => iso ? Date.parse(iso) : 0, errAt = at(a.last_error_at);
-  const failedLast = errAt > 0 && errAt >= at(a.last_used) && errAt > at(a.last_success_at);
-  const err = a.last_error && (a.state === "cooldown" || a.state === "invalid" || failedLast) ? a.last_error : "";
-  const meta = [err && "Last error" + (a.last_error_at ? " at " + new Date(a.last_error_at).toLocaleString() : "") + ": " + err, a.hint].filter(Boolean).join("\n");
-  const label = "Actions for " + a.name + ", step " + (i + 1);
-  return el("div", { class: "acc" },
-    menu(label, accountMenuItems(g, a, false), "s" + i + "-a-" + a.name, { trigger, meta: meta || null, metaId: meta ? "meta-" + ++fieldSeq : null }),
-    err ? el("span", { class: "acc-err", title: err }, err, a.last_error_at ? [", ", el("span", { "data-ago-long": a.last_error_at }, agoLong(a.last_error_at))] : null) : null);
-}
-
-function moveStep(m, from, to, focus) {
-  const targets = m.targets.slice(), [t] = targets.splice(from, 1);
-  targets.splice(to, 0, t);
-  saveTargets(m, targets, "Moved " + t.provider + " to step " + (to + 1), "s" + to + "-" + focus);
-}
-
-function removeStep(m, i) {
-  const t = m.targets[i];
-  if (m.targets.length < 2) { toast("A model needs at least one step.", "bad"); return; }
-  if (!confirm("Remove step " + (i + 1) + " (" + t.provider + " · " + t.model + ") from " + m.name + "? This changes the config file.")) return;
-  saveTargets(m, m.targets.filter((_, k) => k !== i), "Removed " + t.provider + " from " + m.name, "s" + Math.max(0, i - 1) + "-m");
-}
-
-// saveTargets shows the new order at once and restores the old one if the save fails.
-async function saveTargets(m, targets, okMsg, fk) {
-  const old = m.targets, flow = $("routing-flow");
-  const oldFk = flow.contains(document.activeElement) ? document.activeElement.dataset.fk : null;
-  m.targets = targets;
-  renderRouting(fk);
-  routeSaving = true;
-  try {
-    await api("PUT", "/api/models/" + encodeURIComponent(m.name), { targets });
-    toast(okMsg + ".", "ok");
-  } catch (e) {
-    m.targets = old;
-    routeSaving = false;
-    renderRouting(oldFk);
-    if (e.message !== "unauthorized") toast("Not saved: " + e.message, "bad");
-  } finally { routeSaving = false; }
-  render();
-  load().catch(() => {});
-}
-
-// openStep opens the step dialog to add a step to model m, or, with an index i, to edit step i.
-let stepEdit = null;
-function openStep(m, i) {
-  const t = i == null ? null : m.targets[i], kind = m.kind;
-  stepEdit = { model: m.name, i };
-  const fit = state.providers.filter((p) => fitsKind(p, kind)).map((p) => p.name);
-  if (t && !fit.includes(t.provider)) fit.unshift(t.provider); // keep a step on a gone or unfit provider editable
-  $("step-title").textContent = t ? "Edit step " + (i + 1) + " of " + m.name : "Add step to " + m.name;
+// openStep opens the step dialog to add a step at the end of model m.
+let stepModel = null;
+function openStep(m) {
+  stepModel = m.name;
+  const fit = state.providers.filter((p) => fitsKind(p, m.kind)).map((p) => p.name);
+  $("step-title").textContent = "Add step to " + m.name;
   $("s-provider").replaceChildren(...fit.map((n) => el("option", { value: n }, n)));
-  if (t) $("s-provider").value = t.provider;
   stepProviderChanged();
-  $("s-params").replaceChildren(paramsField(t && t.params, kind));
-  $("s-model").value = t ? t.model : "";
-  $("s-save").textContent = t ? "Save" : "Add";
-  $("s-err").textContent = fit.length ? "" : "No provider can serve a " + (kind === "chat" ? "cleanup chat" : "speech") + " chain.";
-  showDialog("step-dlg", "h-routing");
+  $("s-params").replaceChildren(paramsField(m.kind));
+  $("s-model").value = "";
+  $("s-err").textContent = fit.length ? "" : "No provider can serve a " + (m.kind === "chat" ? "cleanup" : "speech") + " chain.";
+  showDialog("step-dlg");
 }
-$("add-step").addEventListener("click", () => { const m = routeModel(); if (m) openStep(m, null); });
-// stepProviderChanged shows the type of the selected provider when its name does not tell it, and offers
-// the upstream models that the chains already use on it.
+// stepProviderChanged offers the upstream models that the chains already use on the selected provider.
 function stepProviderChanged() {
-  const name = $("s-provider").value, p = state.providers.find((g) => g.name === name);
-  $("s-type").hidden = !p || p.type === p.name;
-  $("s-type").textContent = p ? p.type : "";
+  const name = $("s-provider").value;
   const used = new Set(state.models.flatMap((m) => m.targets).filter((t) => t.provider === name).map((t) => t.model));
   $("s-models").replaceChildren(...[...used].sort().map((v) => el("option", { value: v })));
 }
@@ -1509,127 +1350,87 @@ $("step-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const input = $("s-params").querySelector("[data-params]"), p = readParams(input);
   if (!p.ok) { input.focus(); return; }
-  const m = state.models.find((x) => x.name === stepEdit.model), i = stepEdit.i;
-  if (!m) { $("s-err").textContent = "The model " + stepEdit.model + " is gone. Close this dialog."; return; }
-  const t = { provider: $("s-provider").value, model: $("s-model").value.trim() }, step = p.params ? { ...t, params: p.params } : t;
-  // The same PUT of the whole chain as a move; the poll is paused while the dialog is open.
-  const targets = i == null ? [...m.targets, step] : m.targets.map((x, k) => k === i ? step : x);
+  const m = state.models.find((x) => x.name === stepModel);
+  if (!m) { $("s-err").textContent = "The model " + stepModel + " is gone. Close this dialog."; return; }
+  const t = { provider: $("s-provider").value, model: $("s-model").value.trim() };
+  const targets = [...m.targets, p.params ? { ...t, params: p.params } : t];
   try {
     await api("PUT", "/api/models/" + encodeURIComponent(m.name), { targets });
-    $("step-dlg").close(); toast((i == null ? "Added step " + targets.length + " to " : "Saved step " + (i + 1) + " of ") + m.name, "ok"); await load(true);
+    $("step-dlg").close(); toast("Added step " + targets.length + " to " + m.name, "ok"); await load(true);
   } catch (err) { $("s-err").textContent = err.message; }
 });
 
-// Log
-const openErrors = new Set(); // times of the log entries whose error text is expanded
-const openTrails = new Set(); // keys (time and model) of the log entries whose attempt trail is open
-
-// hopText is one line of an attempt trail: "step 1 · groq/groq-2 · whisper-large-v3-turbo · 429 rate limit reached · 812 ms".
-function hopText(h) {
-  if (h.outcome === "cooling") return ["step " + h.step, h.provider, h.upstream_model, el("span", { class: "warn" }, "no free account: cooling down or busy")];
-  const result = h.outcome === "ok" ? el("span", { class: "ok" }, String(h.status))
-    : el("span", { class: "bad" }, h.outcome === "timeout" ? "timeout" : [h.status || "", (h.error || "").replace(/^HTTP \d+: /, "")].filter(Boolean).join(" "));
-  return ["step " + h.step, h.provider + "/" + h.account, h.upstream_model, result, nf.format(h.ms) + " ms"];
-}
-
-// toggleTrail opens or closes the trail of a log entry. Both of its buttons (the Tries cell, and the
-// narrow line below 700 px) and its sub-row change in place, so no section is rebuilt.
-function toggleTrail(key, rowId) {
-  const open = !openTrails.delete(key);
-  if (open) openTrails.add(key);
-  for (const b of $("log").querySelectorAll('[data-trail="' + CSS.escape(key) + '"]')) b.setAttribute("aria-expanded", String(open));
-  $(rowId).hidden = !open;
-}
-
-function renderLog() {
-  const q = $("log-filter").value.trim().toLowerCase(), st = $("log-status").value;
-  const rows = [];
-  let matched = 0;
-  for (let i = logs.length - 1; i >= 0; i--) {
-    const l = logs[i];
-    if (st === "ok" && l.status !== 200) continue;
-    if (st === "err" && l.status === 200) continue;
-    if (q && ![l.client_key, l.kind, l.model, l.provider, l.account, l.upstream_model, l.error, String(l.status)].join(" ").toLowerCase().includes(q)) continue;
-    // An error shows 2 lines; a click or Enter shows all of it. A router-made error ("...; last error: x")
-    // shows its cause x first.
-    const cut = l.error ? l.error.indexOf("; last error: ") : -1, short = cut >= 0 ? l.error.slice(cut + 14) : l.error;
-    const err = l.error ? el("button", { type: "button", class: "err-text", "aria-expanded": String(openErrors.has(l.time)), title: l.error, "data-fk": "l:" + l.time,
-      onclick: (e) => {
-        const open = !openErrors.delete(l.time);
-        if (open) openErrors.add(l.time);
-        e.currentTarget.setAttribute("aria-expanded", String(open));
-        e.currentTarget.textContent = open ? l.error : short;
-      } }, openErrors.has(l.time) ? l.error : short) : "";
-    const route = l.attempts === 0 ? (l.status === 429 ? "not sent: all cooling down" : "not sent")
-      : [l.provider, l.account].filter(Boolean).join("/");
-    // An entry with a trail (more than one try, or a failure) gets a Tries button that opens a sub-row.
-    const key = l.time + " " + l.model, rowId = "trail-" + i, open = openTrails.has(key);
-    const triesBtn = (text, fk) => el("button", { type: "button", class: "tries-btn", "aria-expanded": String(open), "aria-controls": rowId,
-      "data-trail": key, "data-fk": fk + key, onclick: () => toggleTrail(key, rowId) }, text);
-    const trail = l.tried && l.tried.length;
-    matched++;
-    rows.push(el("tr", {},
-      el("td", { title: l.time }, time(l.time)),
-      el("td", { class: "wide-col" }, l.client_key || el("span", { class: "mu" }, "none")),
-      el("td", { class: "mono" }, l.model || "", l.kind ? [" ", el("span", { class: "pill mu" }, l.kind)] : null,
-        narrowLine([route, l.upstream_model].filter(Boolean).join(" · ")),
-        trail ? el("span", { class: "narrow-line" }, triesBtn(l.attempts + (l.attempts === 1 ? " try" : " tries"), "ltn:")) : null),
-      el("td", { class: "wide-col route" + (l.attempts === 0 ? " mu" : "") }, route, l.upstream_model ? el("span", { class: "mono mu" }, l.upstream_model) : null),
-      el("td", { class: "wide-col num" }, l.audio_seconds ? dur(l.audio_seconds) : ""),
-      el("td", { class: "wide-col num" }, bytes(l.upload_bytes || 0)),
-      el("td", { class: "wide-col num" }, nf.format(l.latency_ms) + " ms"),
-      el("td", { class: "wide-col num" }, trail ? triesBtn([l.attempts, el("span", { class: "sr-only" }, " tries, show each attempt")], "lt:") : l.attempts),
-      el("td", { class: l.status === 200 ? "st-ok" : "st-err" }, l.status),
-      el("td", { class: "wrap" }, err)));
-    if (trail) rows.push(el("tr", { class: "trail", id: rowId, hidden: !open },
-      el("td", { colspan: 10 }, el("ol", { class: "trail-list", role: "list", "aria-label": "Attempts of the request at " + time(l.time) },
-        l.tried.map((h) => el("li", {}, hopText(h).flatMap((part, k) => k ? [" · ", part] : [part])))))));
+// Pages
+const PAGES = { problems: "Problems", chains: "Chains", log: "Log", accounts: "Accounts", keys: "Client keys" };
+const pageId = () => { const h = location.hash.slice(1); return Object.hasOwn(PAGES, h) ? h : "problems"; };
+const pageHeading = () => document.querySelector('[data-page="' + pageId() + '"] h1');
+function showPage(moveFocus) {
+  const id = pageId();
+  for (const s of document.querySelectorAll("[data-page]")) s.hidden = s.dataset.page !== id;
+  for (const a of document.querySelectorAll(".nav a")) {
+    if (a.hash === "#" + id) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   }
-  const empty = logs.length ? "No requests match the filter." : "No requests yet. Requests to POST /v1/audio/transcriptions and POST /v1/chat/completions show here.";
-  $("log").replaceChildren(...(rows.length ? rows : [el("tr", {}, el("td", { colspan: 10, class: "mu wrap" }, empty))]));
-  $("log-count").textContent = matched + " of " + logs.length;
+  $("top-where").textContent = PAGES[id];
+  setMenu(false, false);
+  paintHead();
+  if (moveFocus) { window.scrollTo(0, 0); pageHeading().focus(); }
 }
-$("log-filter").addEventListener("input", renderLog);
-$("log-status").addEventListener("change", renderLog);
+window.addEventListener("hashchange", () => showPage(true));
+$("skip").addEventListener("click", (e) => { e.preventDefault(); $("main").focus(); });
 
-// Sidebar. Below 1000 px its panel is a drawer: the main content is inert while it is open, Tab stays in it,
-// and Escape, a click outside or a section link closes it.
-const sideNav = $("side-nav"), navToggle = $("nav-toggle");
-const drawerOpen = () => $("side").classList.contains("open");
-function setDrawer(open, refocus) {
-  if (drawerOpen() === open) return;
-  if (!open) closeMenu(false);
-  $("side").classList.toggle("open", open);
-  navToggle.setAttribute("aria-expanded", String(open));
-  $("app-main").inert = open;
-  if (open) sideNav.querySelector("a").focus();
-  else if (refocus) navToggle.focus();
+// The phone menu is the sidebar as a float under the top bar.
+const menuBtn = $("menu-btn");
+function setMenu(open, refocus) {
+  if ($("app").classList.contains("menu-open") === open) return;
+  $("app").classList.toggle("menu-open", open);
+  menuBtn.setAttribute("aria-expanded", String(open));
+  menuBtn.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+  if (open) $("side").querySelector(".nav a").focus();
+  else if (refocus) menuBtn.focus();
 }
-navToggle.addEventListener("click", () => setDrawer(!drawerOpen(), true));
-matchMedia("(min-width: 1000px)").addEventListener("change", () => setDrawer(false, false));
-document.addEventListener("click", (e) => { if (drawerOpen() && !$("side").contains(e.target)) setDrawer(false, false); });
-// After the menu handler: an Escape that closed a menu is defaultPrevented, and a Tab from a menu starts at its trigger.
-document.addEventListener("keydown", (e) => {
-  if (!drawerOpen() || e.defaultPrevented) return;
-  if (e.key === "Escape") { e.preventDefault(); setDrawer(false, true); return; }
-  if (e.key !== "Tab") return;
-  const stops = [navToggle, ...$("side-panel").querySelectorAll("a, input, button:not(:disabled)")].filter((x) => !x.closest(".menu"));
-  const i = stops.indexOf(document.activeElement), last = stops.length - 1;
-  if (i < 0 || (e.shiftKey ? i === 0 : i === last)) { e.preventDefault(); stops[e.shiftKey ? last : 0].focus(); }
+menuBtn.addEventListener("click", () => setMenu(!$("app").classList.contains("menu-open"), true));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("app").classList.contains("menu-open")) setMenu(false, true); });
+document.addEventListener("click", (e) => { if (!$("side").contains(e.target) && !menuBtn.contains(e.target)) setMenu(false, false); });
+
+// Sign-in and the refresh loop
+function showLogin(msg) {
+  setMenu(false, false);
+  sessionStorage.removeItem(KEY);
+  clearInterval(timer); timer = null;
+  $("app").hidden = true; $("login").hidden = false; $("skip").hidden = true;
+  $("login-err").textContent = msg || "";
+  $("login-key").focus();
+}
+$("login-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  sessionStorage.setItem(KEY, $("login-key").value.trim());
+  $("login-key").value = "";
+  try { await load(); start(); pageHeading().focus(); } catch (_) { /* showLogin already ran */ }
 });
-// A section link is a plain anchor to the heading, which takes the focus (tabindex -1). The drawer closes
-// first, as the heading cannot take the focus while the main content is inert.
-sideNav.addEventListener("click", (e) => { if (e.target.closest("a")) setDrawer(false, false); });
-// The active link is the one of the first section in the band under the top bar; IntersectionObserver calls back only on a change.
-const navLinks = [...sideNav.querySelectorAll("a")], sectionOf = (a) => $(a.hash.slice(1)).closest("section"), inBand = new Set();
-const spy = new IntersectionObserver((entries) => {
-  for (const en of entries) if (en.isIntersecting) inBand.add(en.target); else inBand.delete(en.target);
-  const active = navLinks.find((a) => inBand.has(sectionOf(a)));
-  if (!active || active.hasAttribute("aria-current")) return;
-  for (const a of navLinks) a.removeAttribute("aria-current");
-  active.setAttribute("aria-current", "true");
-}, { rootMargin: "-56px 0px -60% 0px" });
-for (const a of navLinks) spy.observe(sectionOf(a));
+
+function start() {
+  $("login").hidden = true; $("app").hidden = false; $("skip").hidden = false;
+  showPage(false);
+  clearInterval(timer);
+  timer = setInterval(() => {
+    if (!document.hidden && !document.querySelector("dialog[open]")) load().catch(() => {});
+  }, 5000);
+}
+
+// load fetches the status and the log. byUser is true after an action of the user: then a box that
+// holds keyboard focus is rebuilt too, and the focus moves to the same control or the page heading.
+async function load(byUser) {
+  let s, l;
+  try {
+    [s, l] = await Promise.all([api("GET", "/api/status"), api("GET", "/api/logs")]);
+  } catch (e) {
+    if (e.message !== "unauthorized") { stale = true; paintHead(); }
+    throw e;
+  }
+  stale = false;
+  state = s; logs = l.entries || [];
+  render(byUser);
+}
 
 if (sessionStorage.getItem(KEY)) load().then(start).catch(() => {});
 else showLogin("");
