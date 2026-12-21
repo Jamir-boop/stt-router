@@ -317,9 +317,18 @@ input[aria-invalid="true"] { border-color: var(--red); }
 .r.th { color: var(--muted); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; padding-top: 6px; padding-bottom: 6px; }
 .acct { grid-template-columns: 170px minmax(0, 1fr) 80px 150px 230px; }
 .acct .name { overflow-wrap: anywhere; }
+.acct .used { white-space: nowrap; }
 .acct .err { grid-column: 2 / -1; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .acts { display: flex; gap: 2px; justify-content: flex-end; flex-wrap: wrap; }
 .ckey { grid-template-columns: minmax(0, 1fr) 160px auto; }
+.acct-bar { margin: 0 calc(-1 * var(--pad-x)); padding: 12px var(--pad-x); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.prov-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.kind-tag {
+  display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: var(--r-chip);
+  border: 1px solid var(--border); background: var(--raise); color: var(--ink-2);
+  font-size: 11px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap;
+}
+.prov-url { color: var(--muted); font-family: var(--mono); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 340px; }
 
 /* log */
 .filters { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 14px 0 12px; }
@@ -355,6 +364,18 @@ dialog {
   border: 1px solid var(--line-2); border-radius: var(--r-float); background: var(--float); color: var(--text);
   box-shadow: var(--float-shadow); padding: 0; width: min(480px, calc(100vw - 24px));
 }
+dialog.wide { width: min(620px, calc(100vw - 24px)); }
+.preset-groups { display: grid; gap: 10px; }
+.preset-group { display: grid; gap: 6px; }
+.preset-lbl { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.preset {
+  height: 30px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--r-ctl);
+  background: var(--inset); color: var(--ink-2); font-size: 12px; font-weight: 500;
+}
+.preset:hover { background: var(--raise); border-color: var(--field); color: var(--text); }
+.preset[aria-pressed="true"] { background: var(--sel-wash); border-color: var(--text); color: var(--text); }
+.dlg-sep { border-top: 1px solid var(--border); padding-top: 12px; display: grid; gap: 10px; }
 dialog::backdrop { background: var(--scrim); }
 dialog form { display: grid; gap: 14px; padding: 18px 18px 16px; }
 dialog h2 { font-size: 15px; }
@@ -428,6 +449,9 @@ details.adv[open] > summary { margin-bottom: 12px; }
   .acct { display: flex; flex-wrap: wrap; gap: 2px 14px; }
   .acct .name { order: -1; flex-basis: 100%; font-weight: 500; }
   .acct .acts, .acct .err { flex-basis: 100%; justify-content: flex-start; }
+  .sec-head { flex-wrap: wrap; row-gap: 6px; }
+  .prov-meta { flex-basis: 100%; }
+  .prov-url { max-width: 100%; }
   .ckey { grid-template-columns: minmax(0, 1fr) auto; }
   .ckey .acts { grid-column: 1 / -1; justify-content: flex-start; }
   .log .wide { display: none; }
@@ -539,7 +563,17 @@ details.adv[open] > summary { margin-bottom: 12px; }
     </section>
 
     <section data-page="accounts" aria-labelledby="h-accounts" hidden>
-      <div class="head"><h1 id="h-accounts" tabindex="-1">Accounts</h1><span class="muted">One API key per account. Keys show only their last 4 characters.</span></div>
+      <div class="head">
+        <h1 id="h-accounts" tabindex="-1">Accounts</h1><span class="muted">One API key per account. Keys show only their last 4 characters.</span><span class="grow"></span>
+        <button type="button" class="primary" id="add-provider" data-fk="add-provider"><svg class="i" aria-hidden="true"><use href="#i-plus"></use></svg>Add provider</button>
+      </div>
+      <div class="acct-bar" id="acct-bar" hidden>
+        <div class="seg" role="group" aria-label="Filter providers" id="prov-seg">
+          <button type="button" data-f="all" aria-pressed="true">All <span class="n"></span></button>
+          <button type="button" data-f="stt" aria-pressed="false">STT <span class="n"></span></button>
+          <button type="button" data-f="llm" aria-pressed="false">LLM <span class="n"></span></button>
+        </div>
+      </div>
       <div id="groups"></div>
     </section>
 
@@ -552,6 +586,52 @@ details.adv[open] > summary { margin-bottom: 12px; }
     </section>
   </main>
 </div>
+
+<dialog id="provider-dlg" class="wide" aria-labelledby="provider-title">
+  <form method="dialog" id="provider-form">
+    <h2 id="provider-title">Add provider</h2>
+    <div id="p-presets" class="preset-groups">
+      <div class="preset-group">
+        <span class="preset-lbl">STT providers</span>
+        <div class="presets" id="p-presets-stt"></div>
+      </div>
+      <div class="preset-group">
+        <span class="preset-lbl">LLM providers</span>
+        <div class="presets" id="p-presets-llm"></div>
+      </div>
+      <div class="sub" id="p-preset-note"></div>
+    </div>
+    <div class="row">
+      <label for="p-name">Provider name <input id="p-name" class="mono" required pattern="[^/]+" autocomplete="off" placeholder="e.g. groq, anthropic"></label>
+      <label for="p-type">API format
+        <select id="p-type" required>
+          <option value="openai">openai (STT &amp; LLM)</option>
+          <option value="anthropic">anthropic (LLM only)</option>
+          <option value="elevenlabs">elevenlabs (STT only)</option>
+          <option value="azure-speech">azure-speech (STT only)</option>
+        </select>
+      </label>
+    </div>
+    <label for="p-url">Base URL <input id="p-url" class="mono" type="url" required autocomplete="off" spellcheck="false" placeholder="https://api.example.com/v1"></label>
+    <label for="p-convert" id="p-convert-wrap" hidden>Audio conversion (Azure Speech)
+      <select id="p-convert">
+        <option value="ffmpeg">ffmpeg (convert other formats to FLAC)</option>
+        <option value="off">off (WAV, MP3 and FLAC only)</option>
+      </select>
+    </label>
+    <div class="dlg-sep" id="p-first-acct">
+      <span class="preset-lbl">First account (optional)</span>
+      <div class="row">
+        <label for="p-acct-name">Account name <input id="p-acct-name" pattern="[^/]+" autocomplete="off" placeholder="e.g. groq-1"></label>
+        <label for="p-acct-key">API key <input id="p-acct-key" type="password" autocomplete="off" placeholder="Paste key, or env:NAME"></label>
+      </div>
+      <div class="sub">Leave the API key empty to add accounts later. Saved in the config file with mode 0600.</div>
+    </div>
+    <div class="sub" id="p-delete-note" hidden></div>
+    <div class="err" id="p-err" role="alert"></div>
+    <div class="foot"><button type="button" class="quiet" id="p-delete">Delete provider</button><span class="grow"></span><button type="button" data-close>Cancel</button><button class="primary" type="submit" id="p-save">Add provider</button></div>
+  </form>
+</dialog>
 
 <dialog id="account-dlg" aria-labelledby="account-title">
   <form method="dialog" id="account-form">
@@ -630,7 +710,7 @@ const $ = (id) => document.getElementById(id);
 const KEY = "stt-router-mgmt-key";
 const SVG_NS = "http://www.w3.org/2000/svg";
 const HOUR = 3600e3; // the window of the log that a problem counts
-let state = null, logs = [], timer = null, stale = false, problemList = [], routeSaving = false, logFilter = "all";
+let state = null, logs = [], timer = null, stale = false, problemList = [], routeSaving = false, logFilter = "all", provFilter = "all";
 
 function el(tag, attrs, ...children) {
   const e = document.createElement(tag);
@@ -864,6 +944,7 @@ function section(id, data, build, byUser) {
 }
 
 const paintLog = (byUser) => section("log", [logs, logFilter, $("log-q").value], renderLog, byUser);
+const paintAccounts = (byUser) => section("groups", [state.providers, state.models, provFilter], renderAccounts, byUser);
 function render(byUser) {
   setText($("ver"), state.version);
   setText($("base-url"), location.origin + "/v1");
@@ -871,7 +952,7 @@ function render(byUser) {
   // The run functions of the fixes drop out of the JSON; the words stay.
   section("prob-body", [problemList, lanes(), hasAccounts(), state.now.slice(0, 10)], renderProblems, byUser);
   section("chains", [state.models, state.providers], renderChains, byUser);
-  section("groups", state.providers, renderAccounts, byUser);
+  paintAccounts(byUser);
   section("keys", [state.client_keys, state.client_auth, state.keyless_loopback], renderKeys, byUser);
   paintLog(byUser);
   paintHead();
@@ -884,7 +965,7 @@ function renderProblems() {
   if (!hasAccounts()) {
     $("prob-body").replaceChildren(el("div", { class: "firstrun" }, state.providers.length
       ? ["Add an API key for a provider to start.", el("button", { type: "button", class: "primary", onclick: () => { location.hash = "#accounts"; } }, "Add account")]
-      : "Add a provider under \"providers\" in the config file to start."));
+      : ["Add a provider to start.", el("button", { type: "button", class: "primary", "data-fk": "first-prov", onclick: () => { location.hash = "#accounts"; openProvider(null); } }, "Add provider")]));
     return;
   }
   // Gold only for a fix the owner must make where traffic stops (down or failing), not for an invalid key with a fallback.
@@ -987,18 +1068,89 @@ async function saveTargets(m, targets, okMsg, fk) {
   load(true).catch(() => {});
 }
 
-// Accounts
+// Accounts & Providers
 const acctPath = (g, n) => "/api/providers/" + encodeURIComponent(g) + "/accounts/" + encodeURIComponent(n);
+const PROVIDER_PRESETS = [
+  { id: "groq", cat: "stt", label: "Groq", name: "groq", type: "openai", url: "https://api.groq.com/openai/v1",
+    keyHint: "gsk_... or env:GROQ_API_KEY", note: "Fast Whisper STT and LLM cleanup. OpenAI-compatible API." },
+  { id: "openai", cat: "stt", label: "OpenAI", name: "openai", type: "openai", url: "https://api.openai.com/v1",
+    keyHint: "sk-... or env:OPENAI_API_KEY", note: "Whisper, GPT-4o Transcribe, and chat cleanup." },
+  { id: "elevenlabs", cat: "stt", label: "ElevenLabs", name: "elevenlabs", type: "elevenlabs", url: "https://api.elevenlabs.io",
+    keyHint: "sk_... or env:ELEVENLABS_API_KEY", note: "Scribe speech-to-text with word timestamps and speakers." },
+  { id: "azure", cat: "stt", label: "Azure Speech", name: "azure", type: "azure-speech", url: "https://your-resource.cognitiveservices.azure.com", convert: "ffmpeg",
+    keyHint: "Azure key or env:AZURE_SPEECH_KEY", note: "MAI-Transcribe-2.5. Replace your-resource with your Speech resource name." },
+  { id: "custom-stt", cat: "stt", label: "Custom STT", name: "", type: "openai", url: "",
+    keyHint: "API key or env:NAME", note: "Any OpenAI-compatible transcription server (Speaches, Faster-Whisper, local)." },
+  { id: "anthropic", cat: "llm", label: "Anthropic", name: "anthropic", type: "anthropic", url: "https://api.anthropic.com",
+    keyHint: "sk-ant-... or env:ANTHROPIC_API_KEY", note: "Claude Messages API for transcript cleanup." },
+  { id: "openrouter", cat: "llm", label: "OpenRouter", name: "openrouter", type: "openai", url: "https://openrouter.ai/api/v1",
+    keyHint: "sk-or-... or env:OPENROUTER_API_KEY", note: "Multi-model OpenAI-compatible router for transcript cleanup." },
+  { id: "tokenrouter", cat: "llm", label: "TokenRouter", name: "tokenrouter", type: "openai", url: "https://api.tokenrouter.com/v1",
+    keyHint: "sk-... or env:TOKENROUTER_API_KEY", note: "OpenAI-compatible LLM router for transcript cleanup." },
+  { id: "deepseek", cat: "llm", label: "DeepSeek", name: "deepseek", type: "openai", url: "https://api.deepseek.com/v1",
+    keyHint: "sk-... or env:DEEPSEEK_API_KEY", note: "DeepSeek OpenAI-compatible API for transcript cleanup." },
+  { id: "mistral", cat: "llm", label: "Mistral", name: "mistral", type: "openai", url: "https://api.mistral.ai/v1",
+    keyHint: "Mistral key or env:MISTRAL_API_KEY", note: "Mistral OpenAI-compatible API for transcript cleanup." },
+  { id: "together", cat: "llm", label: "Together", name: "together", type: "openai", url: "https://api.together.xyz/v1",
+    keyHint: "Together key or env:TOGETHER_API_KEY", note: "Together AI OpenAI-compatible API for transcript cleanup." },
+  { id: "custom-llm", cat: "llm", label: "Custom LLM", name: "", type: "openai", url: "",
+    keyHint: "API key or env:NAME", note: "Any OpenAI-compatible chat completions endpoint." },
+];
+const TYPE_DEFAULT_URLS = { elevenlabs: "https://api.elevenlabs.io", anthropic: "https://api.anthropic.com" };
+
+function shortURL(u) { return (u || "").replace(/^https?:\/\//, ""); }
+
+// providerCaps classifies a provider for the Accounts filter and role badge.
+// elevenlabs and azure-speech are STT only; anthropic is LLM only; openai supports both unless
+// existing chains use it for only one kind.
+function providerCaps(p) {
+  if (p.type === "anthropic") return { stt: false, llm: true, label: "LLM" };
+  if (p.type === "elevenlabs" || p.type === "azure-speech") return { stt: true, llm: false, label: "STT" };
+  const kinds = new Set(state.models.filter((m) => m.targets.some((t) => t.provider === p.name)).map((m) => m.kind));
+  if (kinds.size === 1) return kinds.has("chat") ? { stt: false, llm: true, label: "LLM" } : { stt: true, llm: false, label: "STT" };
+  return { stt: true, llm: true, label: "STT · LLM" };
+}
 
 function renderAccounts() {
-  if (!state.providers.length) { $("groups").replaceChildren(el("p", { class: "empty" }, "No providers yet. Add one under \"providers\" in the config file.")); return; }
-  $("groups").replaceChildren(...state.providers.map((p, i) => el("section", { class: "sec", "aria-labelledby": "g-" + i },
-    el("div", { class: "sec-head" }, el("h2", { id: "g-" + i }, p.name), el("span", { class: "muted" }, p.type), el("span", { class: "grow" }),
+  const bar = $("acct-bar");
+  if (!state.providers.length) {
+    bar.hidden = true;
+    $("groups").replaceChildren(el("p", { class: "empty" }, "No providers yet. Use Add provider to add one."));
+    return;
+  }
+  const items = state.providers.map((p) => ({ p, caps: providerCaps(p) }));
+  const counts = { all: items.length, stt: items.filter((x) => x.caps.stt).length, llm: items.filter((x) => x.caps.llm).length };
+  bar.hidden = false;
+  for (const b of $("prov-seg").children) {
+    b.setAttribute("aria-pressed", String(b.dataset.f === provFilter));
+    b.querySelector(".n").textContent = counts[b.dataset.f];
+  }
+  const shown = items.filter(({ caps }) => provFilter === "all" || (provFilter === "stt" ? caps.stt : caps.llm));
+  if (!shown.length) {
+    const kind = provFilter === "stt" ? "STT" : "LLM";
+    $("groups").replaceChildren(el("div", { class: "firstrun" },
+      "No " + kind + " providers yet.",
+      el("button", { type: "button", class: "quiet", onclick: () => openProvider(null) }, icon("plus"), "Add " + kind + " provider")));
+    return;
+  }
+  $("groups").replaceChildren(...shown.map(({ p, caps }, i) => el("section", { class: "sec", "aria-labelledby": "g-" + i },
+    el("div", { class: "sec-head" },
+      el("div", { class: "prov-meta" },
+        el("h2", { id: "g-" + i }, p.name),
+        el("span", { class: "kind-tag" }, caps.label),
+        el("span", { class: "muted" }, p.type + (p.type === "azure-speech" && p.convert ? " · " + p.convert : "")),
+        el("span", { class: "prov-url", title: p.base_url }, shortURL(p.base_url))),
+      el("span", { class: "grow" }),
+      action("Edit", "Edit provider " + p.name, "pe:" + p.name, () => openProvider(p)),
       el("button", { type: "button", class: "quiet", "aria-label": "Add account to " + p.name, "data-fk": "ga:" + p.name, onclick: () => openAccount(p.name, null) }, icon("plus"), "Add account")),
     p.accounts.length ? el("ul", { class: "rows" },
       el("li", { class: "r acct th", "aria-hidden": "true" }, ["State", "Account", "Key", "Last used", ""].map((h) => el("span", {}, h))),
       p.accounts.map((a) => accountRow(p, a))) : el("p", { class: "empty" }, "No accounts yet."))));
 }
+$("prov-seg").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (b) { provFilter = b.dataset.f; paintAccounts(true); }
+});
 
 // accountRow counts speech and chat requests together; a chat cooldown of one upstream model shows on its own line.
 function accountRow(p, a) {
@@ -1014,7 +1166,7 @@ function accountRow(p, a) {
     el("span", { class: "st " + st[0] }, st[1]),
     el("span", { class: "name" }, n),
     el("span", { class: "mono ink2" }, masked(a.key_masked)),
-    el("span", { class: "num muted" }, used ? "last used " + at(used) : "never used"),
+    el("span", { class: "num muted used" }, used ? at(used) : "Never"),
     el("span", { class: "acts" },
       resettable ? action("Reset", "Reset cooldown of " + n, "ar:" + p.name + "/" + n, () => resetAccount(p.name, a)) : null,
       action("Test", "Test " + n, "at:" + p.name + "/" + n, (b) => testAccount(b, p.name, n)),
@@ -1155,6 +1307,115 @@ document.querySelectorAll("dialog").forEach((d) => d.addEventListener("close", (
 // A field under the closed Advanced fold cannot take the focus of form validation, so the fold opens.
 $("account-form").addEventListener("invalid", (e) => { const d = e.target.closest("details"); if (d) d.open = true; }, true);
 
+// Provider dialog
+let acctNameTouched = false;
+function syncProviderConvert() {
+  $("p-convert-wrap").hidden = $("p-type").value !== "azure-speech";
+}
+function uniqueProviderName(base) {
+  if (!base || !provider(base)) return base;
+  for (let i = 2; ; i++) if (!provider(base + "-" + i)) return base + "-" + i;
+}
+function selectPreset(preset, moveFocus) {
+  for (const b of $("p-presets").querySelectorAll(".preset")) {
+    b.setAttribute("aria-pressed", String(b.dataset.preset === preset.id));
+  }
+  const name = uniqueProviderName(preset.name);
+  $("p-name").value = name;
+  $("p-type").value = preset.type;
+  $("p-url").value = preset.url;
+  $("p-convert").value = preset.convert || "ffmpeg";
+  syncProviderConvert();
+  $("p-preset-note").textContent = preset.note;
+  $("p-acct-key").placeholder = preset.keyHint || "Paste key, or env:NAME";
+  if (!acctNameTouched) $("p-acct-name").value = name ? name + "-1" : "";
+  $("p-err").textContent = "";
+  if (!moveFocus) return;
+  if (!name) $("p-name").focus();
+  else if (preset.url.includes("your-resource")) {
+    $("p-url").focus();
+    const pos = preset.url.indexOf("your-resource");
+    $("p-url").setSelectionRange(pos, pos + "your-resource".length);
+  } else $("p-acct-key").focus();
+}
+function renderPresetButtons() {
+  for (const [cat, id] of [["stt", "p-presets-stt"], ["llm", "p-presets-llm"]]) {
+    $(id).replaceChildren(...PROVIDER_PRESETS.filter((x) => x.cat === cat).map((preset) =>
+      el("button", { type: "button", class: "preset", "data-preset": preset.id, "aria-pressed": "false",
+        onclick: () => selectPreset(preset, true) }, preset.label)));
+  }
+}
+renderPresetButtons();
+
+function openProvider(p) {
+  editing = { provider: p ? p.name : null };
+  acctNameTouched = false;
+  const isEdit = Boolean(p);
+  $("provider-title").textContent = isEdit ? "Edit provider " + p.name : "Add provider";
+  $("p-save").textContent = isEdit ? "Save" : "Add provider";
+  $("p-presets").hidden = isEdit;
+  $("p-first-acct").hidden = isEdit;
+  $("p-delete").hidden = !isEdit;
+  $("p-err").textContent = "";
+  $("p-acct-key").value = "";
+  if (isEdit) {
+    $("p-name").value = p.name;
+    $("p-type").value = p.type;
+    $("p-url").value = p.base_url;
+    $("p-convert").value = p.convert || "off";
+    syncProviderConvert();
+    const usedBy = state.models.filter((m) => m.targets.some((t) => t.provider === p.name)).map((m) => m.name);
+    $("p-delete").disabled = usedBy.length > 0;
+    $("p-delete-note").hidden = usedBy.length === 0;
+    $("p-delete-note").textContent = usedBy.length ? "Used by " + usedBy.join(", ") + ". Remove its steps on Chains to delete this provider." : "";
+  } else {
+    $("p-delete-note").hidden = true;
+    const pool = provFilter === "all" ? PROVIDER_PRESETS : PROVIDER_PRESETS.filter((x) => x.cat === provFilter);
+    const first = pool.find((x) => x.name && !provider(x.name)) || pool[0];
+    selectPreset(first, false);
+  }
+  showDialog("provider-dlg");
+}
+$("add-provider").addEventListener("click", () => openProvider(null));
+$("p-name").addEventListener("input", () => {
+  if (!editing || editing.provider || acctNameTouched) return;
+  const n = $("p-name").value.trim();
+  $("p-acct-name").value = n ? n + "-1" : "";
+});
+$("p-acct-name").addEventListener("input", () => { acctNameTouched = Boolean($("p-acct-name").value.trim()); });
+$("p-type").addEventListener("change", () => {
+  syncProviderConvert();
+  const cur = $("p-url").value.trim();
+  if (!cur || Object.values(TYPE_DEFAULT_URLS).includes(cur)) {
+    $("p-url").value = TYPE_DEFAULT_URLS[$("p-type").value] || "";
+  }
+});
+$("p-delete").addEventListener("click", () => {
+  const p = provider(editing && editing.provider);
+  if (!p) return;
+  $("provider-dlg").close();
+  confirmDelete("provider " + p.name, "/api/providers/" + encodeURIComponent(p.name),
+    p.accounts.length ? "This also removes its " + plural(p.accounts.length, "account") + "." : "");
+});
+$("provider-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const name = $("p-name").value.trim(), type = $("p-type").value, url = $("p-url").value.trim();
+  const body = { name, type, base_url: url };
+  if (type === "azure-speech") body.convert = $("p-convert").value;
+  try {
+    if (editing.provider) {
+      await api("PUT", "/api/providers/" + encodeURIComponent(editing.provider), body);
+      $("provider-dlg").close(); toast("Saved provider " + name, "ok"); await load(true);
+    } else {
+      const apiKey = $("p-acct-key").value.trim();
+      if (apiKey) body.account = { name: $("p-acct-name").value.trim() || (name + "-1"), api_key: apiKey };
+      await api("POST", "/api/providers", body);
+      $("p-acct-key").value = "";
+      $("provider-dlg").close(); toast("Added provider " + name, "ok"); await load(true);
+    }
+  } catch (err) { $("p-err").textContent = err.message; }
+});
+
 // openAccount opens the account dialog to add an account to group, to edit a, or to replace the key of a.
 function openAccount(group, a, replace) {
   editing = { group, name: a ? a.name : null };
@@ -1271,9 +1532,9 @@ function renumberTargets() {
 }
 $("add-model").addEventListener("click", () => {
   $("m-name").value = "";
-  $("m-targets").replaceChildren(targetRow());
+  $("m-targets").replaceChildren(...(state.providers.length ? [targetRow()] : []));
   renumberTargets();
-  $("m-err").textContent = "";
+  $("m-err").textContent = state.providers.length ? "" : "Add a provider on Accounts first.";
   showDialog("model-dlg");
 });
 $("m-add").addEventListener("click", () => {

@@ -1336,3 +1336,96 @@ func TestMaskKey(t *testing.T) {
 		}
 	}
 }
+
+func TestProviderManagementAPI(t *testing.T) {
+	up := newFake(t, ok)
+	cfg := baseConfig(up.srv.URL, "a")
+	e := newEnv(t, cfg, "127.0.0.1:8330")
+
+	call := func(method, path, body string, want int) string {
+		t.Helper()
+		status, out := e.api(method, path, body)
+		if status != want {
+			t.Fatalf("%s %s: status %d %s", method, path, status, out)
+		}
+		return out
+	}
+
+	// Add an anthropic provider with default base_url and an initial account whose name defaults to "<provider>-1".
+	secret := "sk-ant-secret-key-value-4321"
+	out := call("POST", "/api/providers", `{"name":"anthropic","type":"anthropic","account":{"api_key":"`+secret+`"}}`, 201)
+	if strings.Contains(out, secret) {
+		t.Fatalf("key leaked in create response: %s", out)
+	}
+	// Duplicate name, invalid type, invalid name and bad URL are rejected.
+	call("POST", "/api/providers", `{"name":"anthropic","type":"anthropic"}`, 400)
+	call("POST", "/api/providers", `{"name":"bad/name","type":"openai","base_url":"https://example.com/v1"}`, 400)
+	call("POST", "/api/providers", `{"name":"badtype","type":"unknown","base_url":"https://example.com/v1"}`, 400)
+	call("POST", "/api/providers", `{"name":"nourl","type":"openai"}`, 400)
+
+	// Add an openai-compatible provider with no accounts yet.
+	call("POST", "/api/providers", `{"name":"openrouter","type":"openai","base_url":"https://openrouter.ai/api/v1/"}`, 201)
+
+	status := call("GET", "/api/status", "", 200)
+	if strings.Contains(status, secret) || !strings.Contains(status, `"name":"anthropic"`) ||
+		!strings.Contains(status, `"base_url":"https://api.anthropic.com"`) ||
+		!strings.Contains(status, `"name":"anthropic-1"`) || !strings.Contains(status, `"key_masked":"...4321"`) ||
+		!strings.Contains(status, `"base_url":"https://openrouter.ai/api/v1"`) {
+		t.Errorf("unexpected status: %s", status)
+	}
+
+	// Edit a provider's base_url and convert option.
+	call("POST", "/api/providers", `{"name":"az","type":"azure-speech","base_url":"https://eastus.cognitiveservices.azure.com","convert":"off"}`, 201)
+	call("PUT", "/api/providers/az", `{"base_url":"https://westus.cognitiveservices.azure.com"}`, 200)
+	if st := call("GET", "/api/status", "", 200); !strings.Contains(st, `"convert":"off"`) || !strings.Contains(st, `"base_url":"https://westus.cognitiveservices.azure.com"`) {
+		t.Errorf("az not updated in status: %s", st)
+	}
+	call("PUT", "/api/providers/missing", `{"base_url":"https://example.com"}`, 404)
+
+	// Rename a provider that has traffic state and is referenced by a model: model targets and runtime state follow.
+	if st, _, _ := e.simple("whisper", ""); st != 200 {
+		t.Fatalf("transcribe before rename: %d", st)
+	}
+	e.srv.mu.Lock()
+	e.srv.acct(chatGroup("groq", "m1"), "a").Errors = 2
+	e.srv.mu.Unlock()
+
+	call("PUT", "/api/providers/groq", `{"name":"groq-main"}`, 200)
+	call("PUT", "/api/providers/groq-main", `{"name":"openrouter"}`, 400) // collision
+
+	saved, _, err := config.Load(e.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Providers["groq"] != nil || saved.Providers["groq-main"] == nil || saved.Models["whisper"][0].Provider != "groq-main" {
+		t.Fatalf("rename not saved cleanly: providers=%v models=%v", saved.Providers, saved.Models)
+	}
+	e.srv.mu.Lock()
+	movedTr := e.srv.accounts["groq-main/a"]
+	movedChat := e.srv.accounts[accountKey(chatGroup("groq-main", "m1"), "a")]
+	oldTr := e.srv.accounts["groq/a"]
+	e.srv.mu.Unlock()
+	if movedTr == nil || movedTr.Requests != 1 || movedChat == nil || movedChat.Errors != 2 || oldTr != nil {
+		t.Errorf("runtime state not moved: movedTr=%+v movedChat=%+v oldTr=%+v", movedTr, movedChat, oldTr)
+	}
+
+	// Deleting a provider referenced by a model fails with a clear message naming the model.
+	delErr := call("DELETE", "/api/providers/groq-main", "", 400)
+	if !strings.Contains(delErr, "whisper") {
+		t.Errorf("delete error should name referencing model: %s", delErr)
+	}
+
+	// Deleting unused providers succeeds, removes them from config, and drops their runtime state.
+	call("DELETE", "/api/providers/openrouter", "", 200)
+	call("DELETE", "/api/providers/openrouter", "", 404)
+	call("DELETE", "/api/providers/anthropic", "", 200)
+	call("DELETE", "/api/providers/az", "", 200)
+
+	saved, _, err = config.Load(e.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(saved.Providers) != 1 || saved.Providers["groq-main"] == nil {
+		t.Errorf("remaining providers: %+v", saved.Providers)
+	}
+}

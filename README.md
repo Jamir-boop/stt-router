@@ -435,7 +435,7 @@ The page has three daily views and one setup group:
 - **Problems** (the home view). The heading is one sentence, for example "Speech works. mai-transcribe-2.5 is down. Cleanup works." Below it is one row for each problem that needs you: an invalid key, a model that no step can serve now, or a model whose clients got errors in the last hour with no fallback. Each row says what happened, what clients get, and has at most one fix, for example Replace key, Add fallback step, or Reset cooldown. "See failed requests" opens the Log for that model. A cooldown that ends by itself while another account serves is not a problem. "Now serving" shows the account that serves each lane (Speech for `auto`, Cleanup for `cleanup`). When a refresh fails, the heading says "The router does not answer." and the page hides the fix buttons and "Now serving" until the router answers again.
 - **Chains**. Each model and its steps, top to bottom. Move a step with the up and down buttons, remove it, or add a step. Each change is saved to the config at once. If the save fails, the old order comes back.
 - **Log**. The recent requests, with All, Failed and Retried filters and a search box. Open a row to see each attempt.
-- **Setup**: Accounts (Reset when cooling, Test, Edit, Disable or Enable, and Delete in the Edit dialog) and Client keys. The base URL and a copy button are at the bottom of the sidebar.
+- **Setup**: Accounts (Add provider with STT and LLM presets, filter by STT or LLM, Edit/Delete provider, plus Reset when cooling, Test, Edit, Disable or Enable, and Delete in the Edit dialog for each account) and Client keys. The base URL and a copy button are at the bottom of the sidebar.
 
 The page refreshes every 5 seconds while the tab is visible and no dialog is open.
 
@@ -449,6 +449,9 @@ The dashboard uses these endpoints. They need `Authorization: Bearer <management
 | --- | --- |
 | `GET /api/status` | Totals, provider groups with account states and the `next` account, the chat states (`chat`, and `chat_next` for the next account of each chat model), models, client keys. |
 | `GET /api/logs` | The request log. |
+| `POST /api/providers` | Add a provider group (`name`, `type`, `base_url`, optional `convert`, optional first `account`). |
+| `PUT /api/providers/{group}` | Change a provider group (including rename, which updates model targets). |
+| `DELETE /api/providers/{group}` | Delete a provider group that no model references. |
 | `POST /api/providers/{group}/accounts` | Add an account. |
 | `PUT /api/providers/{group}/accounts/{name}` | Change an account. Omitted fields keep their values; an empty `api_key` keeps the key. |
 | `DELETE /api/providers/{group}/accounts/{name}` | Delete an account. |
@@ -491,7 +494,7 @@ The router overhead is a few tenths of a millisecond plus one extra copy of the 
 - Only PCM WAV uploads are split. A large compressed upload (Ogg, MP3, MP4) goes whole, so it needs an account without a file size limit.
 - The router stores the whole upload before it sends the first byte upstream. This adds the upload time to the latency, and it is what makes retries on other accounts possible.
 - One process owns the state. Do not run two routers on the same state file.
-- Changes to `listen`, timeouts, and limits need a restart. The dashboard edits accounts, models, and client keys only.
+- Changes to `listen`, timeouts, and limits need a restart. The dashboard edits providers, accounts, models, and client keys only.
 - An upstream response over 64 MB is treated as an error.
 - ElevenLabs segments come from a simple rule (sentence end, 1 s silence, speaker change), not from the provider.
 - The OpenAI type passes `prompt`; ElevenLabs and Azure Speech have no prompt field, so the router drops it there.

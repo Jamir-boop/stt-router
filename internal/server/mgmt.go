@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/Jamir-boop/stt-router/internal/config"
@@ -54,6 +55,9 @@ func (s *Server) mgmtRoutes(mux *http.ServeMux) {
 		writeJSON(w, http.StatusOK, map[string]any{"entries": s.logTail()})
 		return nil
 	})
+	h("POST /api/providers", s.apiAddProvider)
+	h("PUT /api/providers/{group}", s.apiEditProvider)
+	h("DELETE /api/providers/{group}", s.apiDeleteProvider)
 	h("POST /api/providers/{group}/accounts", s.apiAddAccount)
 	h("PUT /api/providers/{group}/accounts/{name}", s.apiEditAccount)
 	h("DELETE /api/providers/{group}/accounts/{name}", s.apiDeleteAccount)
@@ -135,6 +139,7 @@ type providerView struct {
 	Name     string            `json:"name"`
 	Type     string            `json:"type"`
 	BaseURL  string            `json:"base_url"`
+	Convert  string            `json:"convert,omitempty"`
 	Accounts []accountView     `json:"accounts"`
 	Chat     []chatView        `json:"chat"`      // accounts that served chat completions, per upstream model
 	ChatNext map[string]string `json:"chat_next"` // for each of those models, the account pick would choose now; absent when none is usable
@@ -159,7 +164,7 @@ func (s *Server) apiStatus(w http.ResponseWriter, r *http.Request) error {
 	providers := make([]providerView, 0, len(cfg.Providers))
 	for _, name := range sortedNames(cfg.Providers) {
 		p := cfg.Providers[name]
-		pv := providerView{Name: name, Type: p.Type, BaseURL: p.BaseURL, Accounts: []accountView{}, Chat: []chatView{}, ChatNext: map[string]string{}}
+		pv := providerView{Name: name, Type: p.Type, BaseURL: p.BaseURL, Convert: p.Convert, Accounts: []accountView{}, Chat: []chatView{}, ChatNext: map[string]string{}}
 		chatModels := map[string]bool{}
 		for _, a := range p.Accounts {
 			st := s.acct(name, a.Name)
@@ -270,6 +275,142 @@ func sortedNames[V any](m map[string]V) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+type createProviderInput struct {
+	Name    string        `json:"name"`
+	Type    string        `json:"type"`
+	BaseURL string        `json:"base_url"`
+	Convert string        `json:"convert"`
+	Account *accountInput `json:"account"`
+}
+
+type providerInput struct {
+	Name    *string `json:"name"`
+	Type    *string `json:"type"`
+	BaseURL *string `json:"base_url"`
+	Convert *string `json:"convert"`
+}
+
+func (s *Server) apiAddProvider(w http.ResponseWriter, r *http.Request) error {
+	var in createProviderInput
+	if err := decode(r, &in); err != nil {
+		return err
+	}
+	err := s.editConfig(func(c *config.Config) error {
+		if _, exists := c.Providers[in.Name]; exists {
+			return badRequest("provider group %q already exists", in.Name)
+		}
+		p := &config.Provider{
+			Type:     in.Type,
+			BaseURL:  in.BaseURL,
+			Convert:  in.Convert,
+			Accounts: []*config.Account{},
+		}
+		if in.Account != nil {
+			a := &config.Account{Enabled: true}
+			in.Account.apply(a)
+			if a.Name == "" && in.Name != "" {
+				a.Name = in.Name + "-1"
+			}
+			p.Accounts = append(p.Accounts, a)
+		}
+		c.Providers[in.Name] = p
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	s.forgetProvider(in.Name)
+	s.mu.Unlock()
+	writeJSON(w, http.StatusCreated, map[string]string{"status": "created"})
+	return nil
+}
+
+func (s *Server) apiEditProvider(w http.ResponseWriter, r *http.Request) error {
+	var in providerInput
+	if err := decode(r, &in); err != nil {
+		return err
+	}
+	group := r.PathValue("group")
+	newName := group
+	err := s.editConfig(func(c *config.Config) error {
+		p := c.Providers[group]
+		if p == nil {
+			return notFound("provider group %q not found", group)
+		}
+		if in.Type != nil {
+			p.Type = *in.Type
+		}
+		if in.BaseURL != nil {
+			p.BaseURL = *in.BaseURL
+		}
+		if in.Convert != nil {
+			p.Convert = *in.Convert
+		} else if p.Type != config.TypeAzureSpeech {
+			p.Convert = ""
+		}
+		if in.Name != nil && *in.Name != group {
+			if _, exists := c.Providers[*in.Name]; exists {
+				return badRequest("provider group %q already exists", *in.Name)
+			}
+			newName = *in.Name
+			c.Providers[newName] = p
+			delete(c.Providers, group)
+			for _, targets := range c.Models {
+				for i := range targets {
+					if targets[i].Provider == group {
+						targets[i].Provider = newName
+					}
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if newName != group {
+		s.mu.Lock()
+		s.renameProvider(group, newName)
+		s.markDirty()
+		s.mu.Unlock()
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "updated"})
+	return nil
+}
+
+func (s *Server) apiDeleteProvider(w http.ResponseWriter, r *http.Request) error {
+	group := r.PathValue("group")
+	err := s.editConfig(func(c *config.Config) error {
+		if c.Providers[group] == nil {
+			return notFound("provider group %q not found", group)
+		}
+		var usedBy []string
+		for _, m := range sortedNames(c.Models) {
+			for _, t := range c.Models[m] {
+				if t.Provider == group {
+					usedBy = append(usedBy, m)
+					break
+				}
+			}
+		}
+		if len(usedBy) > 0 {
+			return badRequest("provider group %q is used by models: %s; remove those steps first", group, strings.Join(usedBy, ", "))
+		}
+		delete(c.Providers, group)
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	s.forgetProvider(group)
+	s.markDirty()
+	s.mu.Unlock()
+	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
+	return nil
 }
 
 type accountInput struct {

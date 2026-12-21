@@ -205,6 +205,61 @@ func (s *Server) clearCooldowns(group, name string) {
 	}
 }
 
+// forgetProvider drops all runtime state, clocks and transports of a provider group, so a provider
+// added later with the same name starts clean. Call with s.mu held.
+func (s *Server) forgetProvider(group string) {
+	prefix := group + "/"
+	for k := range s.accounts {
+		if strings.HasPrefix(k, prefix) {
+			delete(s.accounts, k)
+		}
+	}
+	for k := range s.clocks {
+		if k == group || strings.HasPrefix(k, prefix) {
+			delete(s.clocks, k)
+		}
+	}
+	for k, tr := range s.transports {
+		if k == group || strings.HasPrefix(k, prefix) {
+			tr.CloseIdleConnections()
+			delete(s.transports, k)
+		}
+	}
+}
+
+// renameProvider moves all runtime state, clocks and transports of a provider group to newGroup.
+// Call with s.mu held.
+func (s *Server) renameProvider(group, newGroup string) {
+	if group == newGroup {
+		return
+	}
+	prefix, newPrefix := group+"/", newGroup+"/"
+	for k, v := range s.accounts {
+		if rest, ok := strings.CutPrefix(k, prefix); ok {
+			s.accounts[newPrefix+rest] = v
+			delete(s.accounts, k)
+		}
+	}
+	for k, v := range s.clocks {
+		if k == group {
+			s.clocks[newGroup] = v
+			delete(s.clocks, k)
+		} else if rest, ok := strings.CutPrefix(k, prefix); ok {
+			s.clocks[newPrefix+rest] = v
+			delete(s.clocks, k)
+		}
+	}
+	for k, tr := range s.transports {
+		if k == group {
+			s.transports[newGroup] = tr
+			delete(s.transports, k)
+		} else if rest, ok := strings.CutPrefix(k, prefix); ok {
+			s.transports[newPrefix+rest] = tr
+			delete(s.transports, k)
+		}
+	}
+}
+
 // skips records why accounts were not usable, to pick the final error.
 type skips struct {
 	soonest  time.Time // earliest cooldown end
