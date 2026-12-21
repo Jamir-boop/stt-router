@@ -211,14 +211,14 @@ Each turn is wrapped in a WAV header in memory and sent through the batch routin
 
 ### OpenWhispr meetings
 
-OpenWhispr sends meeting audio only to realtime WebSocket providers, and the OpenAI Realtime URL is fixed in the app. `scripts/openwhispr-patch.sh` changes that URL in `/opt/OpenWhispr/resources/app.asar` to this router (`127.0.0.1:8330`) and keeps the original as `app.asar.orig`.
+OpenWhispr sends meeting audio only to realtime WebSocket providers, and the OpenAI Realtime URL is fixed in the app. `scripts/openwhispr-patch.sh` changes that URL in `/opt/OpenWhispr/resources/app.asar` to this router (`127.0.0.1:8330`) and keeps the original as `app.asar.orig`. The script also clears the stuck hover look of the dictation pill when the window hides, and for this it rebuilds the archive header (sizes, offsets, hashes).
 
 ```bash
 sudo scripts/openwhispr-patch.sh            # apply, then restart OpenWhispr
 sudo scripts/openwhispr-patch.sh --restore  # put the original file back
 ```
 
-In OpenWhispr, set the meeting transcription provider to OpenAI Realtime with your own key. The key can be any text when the router has no client keys; else it must be a router client key. An OpenWhispr update replaces `app.asar` and removes the patch: run the script again. The script stops when the URL is not found exactly one time.
+In OpenWhispr, set the meeting transcription provider to OpenAI Realtime with your own key. The key can be any text when the router has no client keys; else it must be a router client key. An OpenWhispr update replaces `app.asar` and removes the patches: run the script again. The script applies only the missing patches, and it writes nothing when a target text is not found exactly one time.
 
 ## Response formats per provider
 
